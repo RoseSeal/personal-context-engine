@@ -2,7 +2,7 @@
 step: step-1
 title: 项目初始化与数据层定义
 last_updated: 2026-04-23
-status: draft
+status: done
 source_overview: ./OVERVIEW.md
 ---
 
