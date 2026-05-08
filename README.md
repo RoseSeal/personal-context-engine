@@ -1,126 +1,176 @@
 # Personal Context Engine
 
-一个面向个人的 conversation-memory core：统一收集来自 ChatGPT、Claude、Gemini、CLI 等来源的 AI 对话记录，保存完整原始内容，在此之上支持检索、按专题组织、基础 insight 生成，以及带历史上下文的对话延续。
+Personal Context Engine is a local-first conversation memory system for AI work. It imports AI conversation archives, preserves the raw source data, normalizes messages into a stable schema, and builds the foundation for search, topic browsing, and context-aware reuse.
 
-> 愿景可以是 OS，起手必须是 subsystem。
+The project is deliberately scoped as a conversation-memory core, not a broad personal operating system. Its first goal is to turn scattered AI conversations into a durable, queryable personal knowledge substrate.
 
----
+## Why This Exists
 
-## 项目定位
+AI conversations often contain decisions, project context, technical reasoning, and personal learning history. Most of that value stays trapped inside platform-specific sessions. Personal Context Engine addresses that problem by separating three concerns:
 
-项目分为三层，以避免长期愿景与当前工程范围混淆：
+- Raw archive preservation: source exports are stored intact for auditability and future reprocessing.
+- Normalized memory records: conversations and messages are converted into a platform-neutral schema.
+- Retrieval-ready structure: the normalized layer can support search, topic pages, summaries, and later context compilation.
 
-| 层级 | 定位 | 当前状态 |
-|------|------|---------|
-| 愿景层 | Personal Cognitive Operating System | 长期方向 |
-| 项目层 | **Conversation-Memory Core** | **当前目标** |
-| 扩展层 | News / Search / Learning / Review / Task 等 Personal Modules | 后续方向 |
+The project is built around a simple constraint: the lower layers must be stable enough that future AI features can be rebuilt without losing the original conversation history.
 
-核心转变：把对话从 **session-based consumption** 变为 **cumulative cognition**。
+## Current Status
 
----
+The repository is in the `v0.1` data-foundation phase.
 
-## 问题起点
+Implemented:
 
-- **Insight 视角残缺：** 现有 AI insight 功能有价值，但只能看到局部上下文，缺少跨平台、跨时间跨度的完整历史。
-- **对话无沉淀等于消费：** 与 AI 的高质量对话能带来认知刺激，但若不被记录、结构化、复用，收益会迅速蒸发。
+- FastAPI backend project structure.
+- PostgreSQL data model with Alembic migrations.
+- Core tables for `RawArchiveItem`, `Conversation`, and `MessageRecord`.
+- Health check endpoint at `GET /healthz`.
+- Gemini Web Google Takeout import pipeline.
+- CLI entry point registered as `pce-import`.
+- Idempotent import behavior using checksums and database constraints.
+- Parser support for JSON, HTML, ZIP, and extracted Takeout directories.
+- Backend tests for health checks and import behavior.
 
-**统一根因：** 个人高质量思考分散在不同 AI 平台与客户端中，缺少统一、持续、可复用的认知资产沉淀系统。
+In progress:
 
----
+- Hardening Gemini Web import behavior against real export edge cases.
+- Preparing the API layer for conversation list, detail, and keyword search.
 
-## 系统架构（分层）
+Not implemented yet:
 
+- Conversation browsing API.
+- Frontend UI.
+- Topic tagging and topic pages.
+- Vector search, summaries, timeline, direct chat, or insight generation.
+
+## Architecture
+
+```text
+Import Layer
+  Gemini Web Google Takeout parser
+  Future platform parsers: ChatGPT, Claude, CLI, manual input
+
+Archive Layer
+  RawArchiveItem
+  Immutable source payload, checksum, import metadata
+
+Normalized Data Layer
+  Conversation
+  MessageRecord
+  Stable platform-neutral schema for browsing and retrieval
+
+Retrieval and Product Layer
+  Keyword search
+  Topic pages
+  Future semantic retrieval and context compilation
 ```
-交互层 (UX)        对话 · insight · 专题 · timeline
-分析层 (AI)        insight 生成 · 模式识别 · 认知建模
-检索层             专题路由 → 域内向量检索 + 关键词过滤
-知识层             专题图谱 · 实体关系 · 向量索引
-数据层             标准化 Schema · 原始记录永久存档
-导入层             ChatGPT · Claude · Gemini · CLI · 手动
+
+The current implementation focuses on the archive and normalized data layers. Higher-level intelligence is intentionally deferred until real data import is reliable.
+
+## Data Model
+
+`RawArchiveItem` stores the original export payload with platform, source type, checksum, import time, and metadata. The payload is treated as immutable source material.
+
+`Conversation` stores one normalized conversation with platform, source conversation ID, title, timestamps, raw archive reference, and metadata.
+
+`MessageRecord` stores normalized user and assistant messages with role, content, timestamp, source message ID, topic placeholders, optional importance, and metadata.
+
+This split keeps raw data recoverable while giving the application a clean contract for UI, search, and future analysis.
+
+## Tech Stack
+
+- Backend: FastAPI
+- Database: PostgreSQL
+- ORM and migrations: SQLAlchemy 2.x and Alembic
+- Configuration: Pydantic Settings
+- Tests: pytest and httpx
+- Import interface: Python CLI via `pce-import`
+
+The project currently avoids graph databases, agent frameworks, and vector infrastructure. Those are deferred until the first deterministic data path is proven.
+
+## Local Development
+
+Create the backend environment:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
 ```
 
-核心设计原则：越底层越要稳定；原始 `content` 永远不修改，加工结果存于独立字段。
+Start PostgreSQL from the repository root:
 
----
+```bash
+docker compose up -d
+```
 
-## 当前 MVP 范围
+Run migrations:
 
-### v0.1（数据地基 + 最小可见）
+```bash
+cd backend
+alembic upgrade head
+```
 
-- 单平台 conversation import
-- 原始对话归档
-- Schema normalization
-- 列表与详情视图
-- 关键词检索
-- 基础 topic tagging + topic page
+Start the API server:
 
-### v0.2（检索与对话闭环）
+```bash
+cd backend
+uvicorn app.main:app --reload
+```
 
-- 语义检索（向量）
-- 基础 summary
-- Timeline
-- 反复出现 topic / pattern insight
-- 产品内 direct chat
-- 对话的 topic-aware 上下文注入
+Run tests:
 
-### 阶段里程碑
+```bash
+cd backend
+pytest
+```
 
-| 阶段 | 内容 | 完成标志 |
-|------|------|---------|
-| 0 地基 | 标准化数据层 | 能批量导入 ChatGPT / Claude 导出文件 |
-| 1 可用 | 检索 + 基础对话 | 能检索历史；产品内对话自动注入上下文 |
-| 2 有价值 | 专题化 + GraphRAG-lite | 自动分专题，检索走专题路由 |
-| 3 有壁垒 | Insight 与认知分析 | 认知盲区、学习曲线、决策模式可视化 |
+## Importing Gemini Web Data
 
----
+Gemini Web import uses Google Takeout data from the Gemini Apps activity export. The CLI accepts a ZIP file, JSON file, HTML file, or extracted Takeout directory.
 
-## 非目标 (Non-goals)
+Dry run:
 
-以下内容**当前明确不做**：
+```bash
+cd backend
+pce-import --file /path/to/takeout --dry-run
+```
 
-- 完整 GraphRAG（仅采用 GraphRAG-lite）
-- 深层个人建模、复杂 automation、多 agent 编排
-- 新闻日报、联网搜索、学习模块、任务管理、项目协作
-- 精细 dashboards、完整 cognitive cockpit
-- 完整 public SaaS 逻辑、商业化
-- 跨模型 K/V cache 复用（已判为不可行）
+Write to the configured database:
 
-详细 backlog 见 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md#9-后续方向backlog--future-considerations)。
+```bash
+cd backend
+pce-import --file /path/to/takeout --account-label personal
+```
 
----
+`--account-label` is optional. It is useful when the same person imports exports from multiple accounts and wants stable metadata for source separation.
 
-## 隐私原则
+## Roadmap
 
-- 本地优先（local-first），数据不上云
-- LLM 调用只发摘要 / 元数据，不发原文
-- 支持完整导出个人数据库
+`v0.1` definition of done:
 
----
+- Import at least one real Gemini Web export without dropping conversations or messages.
+- Preserve the raw archive payload without mutation.
+- Provide conversation list and detail APIs.
+- Provide keyword search over conversation titles and message content.
+- Provide basic rule-based topic tagging and topic pages.
+- Keep the system usable without multi-platform import, vector search, direct chat, or insight generation.
 
-## 技术选型（第一阶段）
+`v0.2+` candidates:
 
-以最短路径打通真实数据为第一原则：
+- Semantic retrieval and context compilation.
+- Conversation summaries and timeline views.
+- Topic-aware retrieval.
+- Direct chat that can inject relevant historical context.
+- Pattern and decision insights derived from summaries and metadata.
 
-- Backend：FastAPI
-- Database：PostgreSQL + pgvector
-- Frontend：React（Vite 或 Next.js）
+## Privacy Boundary
 
-不引入：图数据库、复杂 agent 框架、过度基础设施组件。
+Personal Context Engine is designed as local-first software. Raw conversation archives stay in the user's local database. Future LLM calls should use summaries or metadata rather than raw conversation content unless the user explicitly chooses a different local-model or trusted-processing mode.
 
----
+## Documentation
 
-## 开放问题
-
-尚未决策的关键问题，详见 [docs/PROJECT_OVERVIEW.md §8](docs/PROJECT_OVERVIEW.md#8-开放问题尚未决策)：
-
-1. 对话界面定位：纯路由层 vs. 替代层
-2. 本地模型的引入时机
-3. 数据优先接入哪个平台
-
----
-
-## 文档索引
-
-- [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) — 完整项目概述、架构说明、MVP 范围、开放问题与后续方向
-- `raw-doc/` — 原始讨论文档（归档用途）
+- [overview.md](overview.md): project positioning, architecture, scope, non-goals, and roadmap.
+- [docs/v0.1/OVERVIEW.md](docs/v0.1/OVERVIEW.md): executable `v0.1` boundary and step breakdown.
+- [docs/v0.1/step-1.md](docs/v0.1/step-1.md): completed backend and schema foundation.
+- [docs/v0.1/step-2.md](docs/v0.1/step-2.md): Gemini Web import design and implementation boundary.

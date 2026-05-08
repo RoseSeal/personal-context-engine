@@ -3,12 +3,12 @@ name: v0.1
 description: 数据地基与最小可见版本——打通 Gemini Web 导入到列表/检索/Topic 浏览的完整链路
 last_updated: 2026-04-23
 status: draft
-derives_from: docs/PROJECT_OVERVIEW.md#7
+derives_from: ../../overview.md#版本路线
 ---
 
 # Personal Context Engine — v0.1 Overview
 
-> 本文档将 `../PROJECT_OVERVIEW.md` 中的 `v0.1` 范围收紧为可执行版本边界，用于约束后续 step 与代码实现。
+> 本文档将 `../../overview.md` 中的 `v0.1` 范围收紧为可执行版本边界，用于约束后续 step 与代码实现。
 
 ---
 
@@ -23,9 +23,9 @@ derives_from: docs/PROJECT_OVERVIEW.md#7
 以下条件同时成立时，`v0.1` 视为完成：
 
 1. 能导入至少一份真实的 Gemini Web 导出文件，导入过程不丢失任何 conversation 或消息。
-2. 导入后可在前端查看 conversation 列表，并进入单个 conversation 详情页查看完整消息序列。
-3. 关键词检索可返回相关 conversation 或消息结果，结果可跳转至详情。
-4. Topic page 可按基础 topic 查看归组后的 conversation 列表。
+2. 导入后可通过 PCE 后端 API 获取 conversation 列表，并读取单个 conversation 的完整消息序列。
+3. 关键词检索 API 可返回相关 conversation 或消息结果，并提供足够字段供 Console 跳转至详情。
+4. Topic API 可按基础 topic 返回归组后的 conversation 列表，Console 负责页面呈现。
 5. raw archive 层保留原始导出内容，不在原位修改。
 6. 系统不依赖第二个平台支持、向量检索、direct chat 或 insight 能力即可完整运行。
 
@@ -59,7 +59,7 @@ derives_from: docs/PROJECT_OVERVIEW.md#7
 - **Deliverables:** 可运行的后端项目（FastAPI + PostgreSQL），数据库迁移脚本，三张核心表已创建。
 - **Step DoD:**
   1. 项目目录结构就位（FastAPI、Alembic 或等效迁移工具、PostgreSQL 连接配置）。
-  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `PROJECT_OVERVIEW.md §4.2` 定义。
+  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `../../overview.md` 标准化 Schema 章节定义。
   3. 本地开发环境可运行后端服务，数据库连接正常，健康检查端点可达。
 - **Scope ceiling:** 不实现业务逻辑，不实现任何 API 路由，不启动前端，不引入 pgvector 扩展。
 
@@ -87,28 +87,28 @@ derives_from: docs/PROJECT_OVERVIEW.md#7
   4. 三个端点均有基本错误处理，不向客户端暴露数据库内部错误。
 - **Scope ceiling:** 不实现向量检索，不实现 topic 相关端点，不实现前端页面。
 
-### step-4 — 前端界面（列表、详情、检索）
+### step-4 — Console 界面集成契约
 
-- **Objective:** 实现 Conversation 列表页、详情页与关键词检索页，使用户可在浏览器中浏览和检索已导入的历史对话。
+- **Objective:** 明确 PCE 与 Console 的 Memory 界面集成契约，使 Console 可通过 PCE HTTP API 浏览和检索已导入的历史对话。
 - **Input dependencies:** step-3（后端 API 可用）。
-- **Deliverables:** React 前端应用，包含 conversation list、conversation detail、search 三个页面/视图。
+- **Deliverables:** Console 消费的接口契约文档或 OpenAPI 补充说明，覆盖 conversation list、conversation detail、keyword search 三类视图所需字段。
 - **Step DoD:**
-  1. Conversation 列表页可正常加载并展示已导入的对话。
-  2. 点击列表项可进入详情页，完整消息序列按顺序渲染，user 与 assistant 消息可视区分。
-  3. 搜索框输入关键词后，结果列表展示相关 conversation 或消息，结果可点击跳转。
-  4. 三个视图在本地开发环境下基本可用（不要求生产部署就绪）。
-- **Scope ceiling:** 不实现 topic 相关页面，不实现 direct chat，不实现 insight 面板。
+  1. `GET /conversations` 的响应字段足以支撑 Console 的 conversation list 视图。
+  2. `GET /conversations/{id}` 的响应字段足以支撑 Console 的 conversation detail 视图，消息顺序与 role 信息明确。
+  3. `GET /search?q=<keyword>` 的响应字段足以支撑 Console 的 search results 视图，并包含可跳转到 conversation detail 的标识。
+  4. PCE backend 离线、空数据、无搜索结果等状态在契约中明确，使 Console 可展示稳定状态而非暴露后端错误。
+- **Scope ceiling:** 不在 PCE 仓库实现前端页面，不引入 React/Vite/Next.js，不实现 direct chat，不实现 insight 面板。
 
-### step-5 — 基础 Topic 标注与 Topic 页面
+### step-5 — 基础 Topic 标注与 Console Topic 契约
 
-- **Objective:** 为已导入的 conversation/message 实现基于规则或关键词的基础 topic tagging，并提供 topic page 按专题浏览 conversation。
-- **Input dependencies:** step-3（后端 API 框架就位，可添加 topic 端点）、step-4（前端框架就位，可添加 topic page）。
-- **Deliverables:** Topic tagging 逻辑（后端），topic 相关 API 端点（topic list、topic detail），前端 topic page。
+- **Objective:** 为已导入的 conversation/message 实现基于规则或关键词的基础 topic tagging，并提供 Console 可消费的 topic 浏览 API。
+- **Input dependencies:** step-3（后端 API 框架就位，可添加 topic 端点）、step-4（Console 集成契约就位）。
+- **Deliverables:** Topic tagging 逻辑（后端），topic 相关 API 端点（topic list、topic detail），Console topic 视图所需字段契约。
 - **Step DoD:**
   1. 已导入的 conversation/message 可自动或批量获得基础 topic 标注。
   2. `GET /topics` 返回可用 topic 列表。
   3. `GET /topics/{id}/conversations` 返回该 topic 下的 conversation 列表。
-  4. 前端 topic page 可展示 topic 列表，并进入某 topic 查看归组的 conversation。
+  4. Topic API 响应字段足以支撑 Console 展示 topic 列表，并进入某 topic 查看归组的 conversation。
   5. Topic 标注不使用向量检索或 LLM 调用，仅使用规则或关键词匹配。
 - **Scope ceiling:** 不实现 topic 路由、向量检索或图结构；不实现 insight 或 summary。
 
@@ -118,14 +118,14 @@ derives_from: docs/PROJECT_OVERVIEW.md#7
 
 五个 step 严格顺序执行，无并行阶段：step-1 → step-2 → step-3 → step-4 → step-5。
 
-唯一例外：step-5 后端 tagging 逻辑在技术上可在 step-2 完成后提前开始，但建议推迟至 step-3 完成后合并实现——原因是 topic API 端点必须复用 step-3 建立的路由框架，提前实现会产生返工。
+唯一例外：step-5 后端 tagging 逻辑在技术上可在 step-2 完成后提前开始，但建议推迟至 step-3 完成后合并实现——原因是 topic API 端点必须复用 step-3 建立的路由框架，且需要沿用 step-4 明确的 Console 集成契约。
 
 ---
 
 ## 6. Open Questions
 
 - Topic tagging 的具体规则集（关键词列表、分类逻辑）由 step-5 确定，当前仅约束「不使用向量检索或 LLM」。
-- 前端框架选择（Vite + React vs. Next.js）由 step-4 决定，当前约束「优先简单」。
+- Console 侧是否需要新增或调整 Memory 页面，由 Console 项目在消费 PCE API 时决定；PCE 仅维护后端契约。
 
 ---
 

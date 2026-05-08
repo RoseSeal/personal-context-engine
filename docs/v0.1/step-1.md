@@ -15,7 +15,7 @@ source_overview: ./OVERVIEW.md
 - **Deliverables:** 可运行的后端项目（FastAPI + PostgreSQL），数据库迁移脚本，三张核心表已创建。
 - **Step DoD:**
   1. 项目目录结构就位（FastAPI、Alembic 或等效迁移工具、PostgreSQL 连接配置）。
-  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `../PROJECT_OVERVIEW.md §4.2` 定义。
+  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `../../overview.md` 标准化 Schema 章节定义。
   3. 本地开发环境可运行后端服务，数据库连接正常，健康检查端点可达。
 - **Scope ceiling:** 不实现业务逻辑，不实现任何 API 路由，不启动前端，不引入 pgvector 扩展。
 
@@ -39,7 +39,7 @@ source_overview: ./OVERVIEW.md
 
 - Gemini Web 解析器、原始归档写入、标准化导入链路，延后至 `./OVERVIEW.md` 的 step-2。
 - Conversation 列表、详情、关键词检索接口，延后至 step-3。
-- 前端应用与任何页面实现，延后至 step-4。
+- Console 界面集成契约与任何页面实现，延后至 step-4；PCE 仓库不维护独立前端。
 - Topic 标注逻辑与 Topic 页面，延后至 step-5；本 step 仅预留 `MessageRecord.topic_ids` 字段。
 - 关键词检索的专用索引策略，延后至 step-3，待真实查询路径确定后补充。
 
@@ -52,7 +52,7 @@ source_overview: ./OVERVIEW.md
 
 ### 4.1 Project Layout
 
-后端放置于仓库根目录下的 `backend/`，不与未来前端代码混放。该布局与 `v0.1` 的后续 step 相容：step-3 继续扩展后端 API，step-4 再在仓库根目录新增前端目录，不要求在 step-1 预先引入前端脚手架。
+后端放置于仓库根目录下的 `backend/`。该布局与 `v0.1` 的后续 step 相容：step-3 继续扩展后端 API，step-4 明确 Console 集成契约，不要求在 PCE 仓库引入前端脚手架。
 
 ### 4.2 Dependency and Runtime Baseline
 
@@ -78,7 +78,7 @@ step-1 采用 SQLAlchemy 2.x 的同步会话，而不在当前阶段引入异步
 
 ### 4.4 Database Shape and Constraints
 
-三张表严格对应 `../PROJECT_OVERVIEW.md §4.2` 的最小 Schema，并在数据库层补充足以支撑后续 step 的约束。
+三张表严格对应 `../../overview.md` 标准化 Schema 章节的最小 Schema，并在数据库层补充足以支撑后续 step 的约束。
 
 ```sql
 raw_archive_items (
@@ -240,7 +240,7 @@ step-1 完成后应执行以下验证：
 
 ## 9. Rejected Alternatives
 
-- 直接在仓库根目录放置 FastAPI 应用，而不使用 `backend/` 子目录。该方案会让 step-4 引入前端时出现结构重排，不符合最小返工原则。
+- 直接在仓库根目录放置 FastAPI 应用，而不使用 `backend/` 子目录。该方案会弱化后端边界，并使 Console 集成契约与服务代码混在仓库根层级，不符合最小返工原则。
 - 在 step-1 即引入异步 SQLAlchemy。该方案不能为当前 DoD 提供直接收益，只会增加初始化复杂度。
 - 将 `platform`、`role` 做成 PostgreSQL 原生枚举类型。当前阶段优先选择 `TEXT + CHECK`，以减少未来演进时的迁移摩擦。
 - 将 `topic_ids` 延后到 step-5 再加列。该方案会导致 step-5 修改基础消息契约；当前一次性建立列更符合上游标准化 Schema。
