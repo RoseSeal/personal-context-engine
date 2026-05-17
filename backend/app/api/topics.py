@@ -1,4 +1,3 @@
-from collections import Counter
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -24,7 +23,7 @@ def list_topics(db: Session = Depends(get_db)) -> TopicListResponse:
             id=topic.id,
             name=topic.name,
             description=topic.description,
-            conversation_count=topic_counts[topic.id],
+            conversation_count=topic_counts.get(topic.id, 0),
         )
         for topic in topics
     ]
@@ -64,9 +63,14 @@ def list_topic_conversations(
     )
 
 
-def _conversation_counts_by_topic(db: Session) -> Counter[str]:
-    topic_ids = db.scalars(select(Conversation.topic_ids)).all()
-    counts: Counter[str] = Counter()
-    for ids in topic_ids:
-        counts.update(ids)
-    return counts
+def _conversation_counts_by_topic(db: Session) -> dict[str, int]:
+    topic_id = func.unnest(Conversation.topic_ids)
+    rows = db.execute(
+        select(
+            topic_id.label("topic_id"),
+            func.count().label("conversation_count"),
+        )
+        .select_from(Conversation)
+        .group_by(topic_id)
+    ).all()
+    return {row.topic_id: row.conversation_count for row in rows}

@@ -1,7 +1,8 @@
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.db.deps import get_db
@@ -35,7 +36,7 @@ def search(
 
     results = sorted(
         merged.values(),
-        key=lambda item: (item.updated_at is not None, item.updated_at),
+        key=lambda item: (item.updated_at is not None, item.updated_at or datetime.min),
         reverse=True,
     )
     total = len(results)
@@ -65,33 +66,40 @@ def _title_matches(db: Session, pattern: str) -> list[SearchResultItem]:
 
 
 def _content_matches(db: Session, pattern: str, query: str) -> list[SearchResultItem]:
+    role_order = case(
+        (MessageRecord.role == "user", 0),
+        (MessageRecord.role == "assistant", 1),
+        else_=2,
+    )
     statement = (
         select(Conversation, MessageRecord)
         .join(MessageRecord, MessageRecord.conversation_id == Conversation.id)
         .where(MessageRecord.content.ilike(pattern))
+        .distinct(Conversation.id)
         .order_by(
-            Conversation.updated_at.desc().nulls_last(),
             Conversation.id.asc(),
-            MessageRecord.id.asc(),
+            MessageRecord.timestamp.asc().nulls_last(),
+            role_order.asc(),
+            MessageRecord.source_message_id.asc().nulls_last(),
         )
     )
     rows = db.execute(statement).all()
 
-    by_conversation: dict[str, SearchResultItem] = {}
+    results = []
     for conversation, message in rows:
-        if conversation.id in by_conversation:
-            continue
-        by_conversation[conversation.id] = SearchResultItem(
-            conversation_id=conversation.id,
-            title=conversation.title,
-            platform=conversation.platform,
-            started_at=conversation.started_at,
-            updated_at=conversation.updated_at,
-            match_type="content",
-            snippet=_snippet(message.content, query),
-            message_id=message.id,
+        results.append(
+            SearchResultItem(
+                conversation_id=conversation.id,
+                title=conversation.title,
+                platform=conversation.platform,
+                started_at=conversation.started_at,
+                updated_at=conversation.updated_at,
+                match_type="content",
+                snippet=_snippet(message.content, query),
+                message_id=message.id,
+            )
         )
-    return list(by_conversation.values())
+    return results
 
 
 def _snippet(content: str, query: str) -> str:

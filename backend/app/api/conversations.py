@@ -80,6 +80,7 @@ def get_conversation(
         title=conversation.title,
         started_at=conversation.started_at,
         updated_at=conversation.updated_at,
+        topic_ids=conversation.topic_ids,
         metadata=conversation.metadata_,
         messages=[MessageResponse.model_validate(message) for message in messages],
     )

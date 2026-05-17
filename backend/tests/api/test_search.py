@@ -86,6 +86,27 @@ def test_search_matches_content_and_returns_snippet(client: TestClient, db_sessi
 
 
 @db_required
+def test_search_returns_one_content_result_per_conversation(client: TestClient, db_session: Session):
+    now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
+    _add_conversation(db_session, "conv-content-dedupe", None, now)
+    db_session.add_all(
+        [
+            _message("msg-1", "conv-content-dedupe", "user", "Python first", now),
+            _message("msg-2", "conv-content-dedupe", "assistant", "Python second", now),
+        ]
+    )
+    db_session.commit()
+
+    response = client.get("/search", params={"q": "Python"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 1
+    assert body["results"][0]["conversation_id"] == "conv-content-dedupe"
+    assert body["results"][0]["message_id"] == "msg-1"
+
+
+@db_required
 def test_search_prefers_title_match_over_content_match(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
     _add_conversation(db_session, "conv-both", "Python title", now)

@@ -13,6 +13,7 @@ class ConversationSummary(BaseModel):
     title: str | None
     started_at: datetime | None
     updated_at: datetime | None
+    topic_ids: list[str]
 
 
 class ConversationListResponse(BaseModel):
@@ -40,5 +41,6 @@ class ConversationDetailResponse(BaseModel):
     title: str | None
     started_at: datetime | None
     updated_at: datetime | None
+    topic_ids: list[str]
     metadata: dict[str, Any]
     messages: list[MessageResponse]

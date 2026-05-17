@@ -7,6 +7,7 @@ from app.db.session import engine
 router = APIRouter()
 
 
+@router.get("/health")
 @router.get("/healthz")
 def healthz() -> JSONResponse:
     try:

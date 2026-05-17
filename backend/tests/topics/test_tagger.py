@@ -21,3 +21,11 @@ def test_match_topic_ids_supports_multiple_topics():
 
 def test_match_topic_ids_returns_empty_list_without_matches():
     assert match_topic_ids("unrelated text with no configured keyword", TOPIC_DEFINITIONS) == []
+
+
+def test_match_topic_ids_handles_empty_text():
+    assert match_topic_ids("", TOPIC_DEFINITIONS) == []
+
+
+def test_match_topic_ids_handles_special_characters():
+    assert match_topic_ids("!!! python???", TOPIC_DEFINITIONS) == ["coding"]

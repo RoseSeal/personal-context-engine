@@ -55,6 +55,7 @@ def test_list_conversations_filters_paginates_and_sorts(client: TestClient, db_s
     body = response.json()
     assert body["total"] == 3
     assert [item["id"] for item in body["items"]] == ["conv-new", "conv-manual", "conv-old"]
+    assert body["items"][0]["topic_ids"] == []
 
     response = client.get("/conversations", params={"platform": "gemini_web"})
     assert response.status_code == 200
@@ -92,6 +93,7 @@ def test_get_conversation_returns_messages_in_order(client: TestClient, db_sessi
     assert response.status_code == 200
     body = response.json()
     assert body["metadata"] == {}
+    assert body["topic_ids"] == []
     assert [message["role"] for message in body["messages"]] == ["user", "assistant", "user"]
     assert [message["content"] for message in body["messages"]] == [
         "first user",

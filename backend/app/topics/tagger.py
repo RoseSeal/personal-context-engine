@@ -28,64 +28,72 @@ def match_topic_ids(full_text: str, topics: list[TopicDefinition]) -> list[str]:
 
 def upsert_topics(db: Session, topics: list[TopicDefinition] | None = None) -> int:
     definitions = topics or TOPIC_DEFINITIONS
-    for topic in definitions:
-        statement = (
-            insert(Topic)
-            .values(
-                id=topic.id,
-                name=topic.name,
-                description=topic.description,
-                keywords=topic.keywords,
+    try:
+        for topic in definitions:
+            statement = (
+                insert(Topic)
+                .values(
+                    id=topic.id,
+                    name=topic.name,
+                    description=topic.description,
+                    keywords=topic.keywords,
+                )
+                .on_conflict_do_update(
+                    index_elements=[Topic.id],
+                    set_={
+                        "name": topic.name,
+                        "description": topic.description,
+                        "keywords": topic.keywords,
+                    },
+                )
             )
-            .on_conflict_do_update(
-                index_elements=[Topic.id],
-                set_={
-                    "name": topic.name,
-                    "description": topic.description,
-                    "keywords": topic.keywords,
-                },
-            )
-        )
-        db.execute(statement)
-    db.commit()
+            db.execute(statement)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return len(definitions)
 
 
 def tag_conversations(db: Session, dry_run: bool = False) -> TaggingResult:
-    topic_definitions = _topic_definitions_for_tagging(db, dry_run)
-    conversations = db.scalars(select(Conversation)).all()
+    try:
+        topic_definitions = _topic_definitions_for_tagging(db, dry_run)
+        conversations = db.scalars(select(Conversation)).all()
 
-    tagged = 0
-    untagged = 0
-    for conversation in conversations:
-        message_contents = db.scalars(
-            select(MessageRecord.content).where(MessageRecord.conversation_id == conversation.id)
-        ).all()
-        full_text = " ".join([conversation.title or "", *message_contents])
-        matched_ids = match_topic_ids(full_text, topic_definitions)
-        if matched_ids:
-            tagged += 1
-        else:
-            untagged += 1
+        tagged = 0
+        untagged = 0
+        for conversation in conversations:
+            message_contents = db.scalars(
+                select(MessageRecord.content).where(MessageRecord.conversation_id == conversation.id)
+            ).all()
+            full_text = " ".join([conversation.title or "", *message_contents])
+            matched_ids = match_topic_ids(full_text, topic_definitions)
+            if matched_ids:
+                tagged += 1
+            else:
+                untagged += 1
 
-        if dry_run:
-            continue
+            if dry_run:
+                continue
 
-        db.execute(
-            update(Conversation)
-            .where(Conversation.id == conversation.id)
-            .values(topic_ids=matched_ids)
-        )
-        db.execute(
-            update(MessageRecord)
-            .where(MessageRecord.conversation_id == conversation.id)
-            .values(topic_ids=matched_ids)
-        )
+            db.execute(
+                update(Conversation)
+                .where(Conversation.id == conversation.id)
+                .values(topic_ids=matched_ids)
+            )
+            db.execute(
+                update(MessageRecord)
+                .where(MessageRecord.conversation_id == conversation.id)
+                .values(topic_ids=matched_ids)
+            )
 
-    if not dry_run:
-        db.commit()
+        if not dry_run:
+            db.commit()
 
-    return TaggingResult(total=len(conversations), tagged=tagged, untagged=untagged)
+        return TaggingResult(total=len(conversations), tagged=tagged, untagged=untagged)
+    except Exception:
+        db.rollback()
+        raise
 
 
 def _topic_definitions_for_tagging(db: Session, dry_run: bool) -> list[TopicDefinition]:
