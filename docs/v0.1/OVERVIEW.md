@@ -2,7 +2,7 @@
 name: v0.1
 description: 数据地基与最小可见版本——打通 Gemini Web 导入到列表/检索/Topic 浏览的完整链路
 last_updated: 2026-04-23
-status: draft
+status: active
 derives_from: ../../overview.md#版本路线
 ---
 

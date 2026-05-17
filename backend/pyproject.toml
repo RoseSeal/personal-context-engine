@@ -17,6 +17,7 @@ dependencies = [
 
 [project.scripts]
 pce-import = "app.cli.import_cmd:main"
+pce-tag = "app.cli.tag_cmd:main"
 
 [project.optional-dependencies]
 dev = [
