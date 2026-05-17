@@ -243,7 +243,7 @@ backend/
 ### 修改文件
 
 - `backend/app/main.py`：注册 `topics_router`。
-- `backend/app/models/conversation.py`：新增 `topic_ids: Mapped[list] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")` 字段。
+- `backend/app/models/conversation.py`：新增 `topic_ids: Mapped[list] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]"))` 字段。
 - `backend/app/models/__init__.py`：导出 `Topic`，确保 Alembic metadata 与应用代码可发现模型。
 - `backend/pyproject.toml`：新增 `pce-tag = "app.cli.tag_cmd:main"` 脚本。
 - `docs/v0.1/console-api-contract.md`：追加 topic 视图契约章节，更新 §8"不在本契约内"。
@@ -286,7 +286,7 @@ backend/
 
 1. 实现 `app/schemas/topic.py`（`TopicSummary`、`TopicListResponse`）。
 2. 实现 `app/api/topics.py`：
-   - `GET /topics`：从 DB 读取所有 topic，Python 层聚合 conversation_count，按 count DESC、name ASC 排序，返回 `TopicListResponse`。
+   - `GET /topics`：从 DB 读取所有 topic，通过 PostgreSQL `unnest(topic_ids) + GROUP BY` 聚合 conversation_count，按 count DESC、name ASC 排序，返回 `TopicListResponse`。
    - `GET /topics/{topic_id}/conversations`：验证 topic 存在（404 otherwise），查询 `conversations WHERE topic_ids @> ARRAY[topic_id]`，应用分页，返回 `ConversationListResponse`。
 3. 在 `main.py` 中注册 `topics_router`。
 
@@ -393,7 +393,7 @@ backend/
 ## 10. Assumptions and Open Risks
 
 - **假定：** v0.1 真实数据（784 条 Gemini Web HTML 活动块）的关键词分布能够使 7 个 topic 均获得合理数量的命中，不出现所有 conversation 集中于单一 topic 或大多数无命中的极端情况。若验收阶段（§9.3）发现命中率异常，通过调整 `config.py` 的关键词列表解决，不需要修改架构。
-- **假定：** `GET /topics` 的 `conversation_count` Python 侧聚合（加载所有 conversation.topic_ids）在 784 条规模下响应时间可接受。若数据量增长，后续版本中改为 DB 侧 `unnest + GROUP BY` 聚合查询，不需要改变接口。
+- **假定：** `GET /topics` 的 `conversation_count` 使用 DB 侧 `unnest + GROUP BY` 聚合，在 v0.1 数据规模下无需额外缓存。若数据量增长，后续版本可评估物化统计表或缓存，不需要改变接口。
 - **已知约束：** Topic 定义以 `app/topics/config.py` 为单一来源，修改 config 后须重新运行 `pce-tag` 方可生效；PCE 不提供实时 re-tag 触发机制。
 - **已知约束：** 关键词子串匹配会产生误匹配（如 `"math"` 命中包含 `"aftermath"`）；v0.1 对误匹配容忍度较高，不引入词边界或更精确的分词机制；若误匹配率影响实际使用，由 v0.2+ 在对应 step 中补充 word boundary 处理。
 - **跨 step 影响：** 本 step 修改 `docs/v0.1/console-api-contract.md`（step-4 产物），须在 Phase 5 内完成更新，确保 step-4 文档在 v0.1 完成时状态完整。

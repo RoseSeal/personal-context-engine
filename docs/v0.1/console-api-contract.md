@@ -23,6 +23,8 @@
 | Content-Type | `application/json` |
 | 认证 | `v0.1` 不引入认证机制 |
 | API 风格 | 只读 REST API |
+| Health check | `GET /healthz`；兼容 Console Settings 当前健康检查路径 `GET /health` |
+| CORS | 允许本地 Console dev / Tauri origin 访问只读 GET API |
 
 Console 不应在代码中硬编码生产或长期固定地址。`v0.1` 默认本地访问 PCE；若后续版本允许网络访问，应在对应版本中补充认证与访问控制契约。
 
@@ -53,6 +55,7 @@ GET /conversations?page=<page>&page_size=<page_size>&platform=<platform>
 | `items[].title` | string | yes | 列表标题；为 `null` 时由 Console 显示本地占位文案 |
 | `items[].started_at` | string | yes | 起始时间展示 |
 | `items[].updated_at` | string | yes | 更新时间展示与排序提示 |
+| `items[].topic_ids` | array | no | 基础 topic 标识；step-5 运行 `pce-tag` 后用于列表页 topic 标签展示 |
 | `total` | integer | no | 分页总数 |
 | `page` | integer | no | 当前页码 |
 | `page_size` | integer | no | 当前每页数量 |
@@ -90,6 +93,7 @@ GET /conversations/{id}
 | `title` | string | yes | 详情页标题；为 `null` 时由 Console 显示本地占位文案 |
 | `started_at` | string | yes | 对话起始时间 |
 | `updated_at` | string | yes | 对话最后更新时间 |
+| `topic_ids` | array | no | 当前 conversation 所属基础 topic 标识 |
 | `metadata` | object | no | 来源元数据；Console 可展示或隐藏 |
 | `messages` | array | no | 消息列表，按 PCE 保证的回放顺序返回 |
 | `messages[].id` | string | no | 消息唯一标识 |
@@ -251,6 +255,7 @@ GET /topics/{id}/conversations?page=<page>&page_size=<page_size>
 | `items[].title` | string | yes | 列表标题；为 `null` 时由 Console 显示本地占位文案 |
 | `items[].started_at` | string | yes | 起始时间展示 |
 | `items[].updated_at` | string | yes | 更新时间展示与排序提示 |
+| `items[].topic_ids` | array | no | 当前 conversation 所属基础 topic 标识 |
 | `total` | integer | no | 分页总数 |
 | `page` | integer | no | 当前页码 |
 | `page_size` | integer | no | 当前每页数量 |
