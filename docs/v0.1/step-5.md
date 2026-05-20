@@ -1,7 +1,7 @@
 ---
 step: step-5
 title: 基础 Topic 标注与 Console Topic 契约
-last_updated: 2026-05-17
+last_updated: 2026-05-20
 status: pending review
 source_overview: ./OVERVIEW.md
 ---
@@ -74,7 +74,7 @@ CREATE TABLE topics (
     id          TEXT PRIMARY KEY,         -- 业务 slug，如 "coding"
     name        TEXT NOT NULL,
     description TEXT,
-    keywords    TEXT[] NOT NULL DEFAULT '{}',
+    keywords    TEXT[] NOT NULL DEFAULT '{}'::text[],
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
@@ -82,7 +82,7 @@ CREATE TABLE topics (
 **新列 `conversations.topic_ids`：**
 ```sql
 ALTER TABLE conversations
-    ADD COLUMN topic_ids TEXT[] NOT NULL DEFAULT '{}';
+    ADD COLUMN topic_ids TEXT[] NOT NULL DEFAULT '{}'::text[];
 ```
 
 **新索引：**
@@ -188,7 +188,7 @@ class TopicListResponse(BaseModel):
     topics: list[TopicSummary]
 ```
 
-`conversation_count` 通过 `SELECT count(*) FROM conversations WHERE topic_ids @> ARRAY[topic.id]` 逐 topic 计算（7 个 topic，7 次简单 COUNT 查询，GIN 索引覆盖，可接受）；或在 Python 层批量：先 `SELECT topic_ids FROM conversations`，再 Python 侧聚合。后者在 v0.1 规模下更简单，选择 Python 侧聚合。
+`conversation_count` 通过 DB 侧 `func.unnest(Conversation.topic_ids)` + `GROUP BY` 一次查询聚合得出，不需要逐 topic 单独 COUNT，也不需要在 Python 层拉取全量 `topic_ids`。GIN 索引作用于 `GET /topics/{id}/conversations` 的 `WHERE topic_ids @> ARRAY[...]` 过滤查询，不覆盖 `unnest + GROUP BY` 这条全量聚合路径。
 
 排序：按 `conversation_count DESC`，count 相同时按 `name ASC`。
 
@@ -245,6 +245,9 @@ backend/
 - `backend/app/main.py`：注册 `topics_router`。
 - `backend/app/models/conversation.py`：新增 `topic_ids: Mapped[list] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]"))` 字段。
 - `backend/app/models/__init__.py`：导出 `Topic`，确保 Alembic metadata 与应用代码可发现模型。
+- `backend/app/schemas/conversation.py`：`ConversationSummary`、`ConversationDetailResponse`、`MessageResponse` 均新增 `topic_ids: list[str]` 字段。
+- `backend/app/api/conversations.py`：`GET /conversations` 与 `GET /conversations/{id}` 两个端点均输出 `topic_ids` 字段。
+- `backend/app/api/search.py`：全文搜索结果去重逻辑改为 `.distinct(Conversation.id)` 以解决 JOIN 展开导致的重复行。
 - `backend/pyproject.toml`：新增 `pce-tag = "app.cli.tag_cmd:main"` 脚本。
 - `docs/v0.1/console-api-contract.md`：追加 topic 视图契约章节，更新 §8"不在本契约内"。
 
@@ -252,7 +255,6 @@ backend/
 
 - `backend/app/models/message_record.py`：`topic_ids` 列已存在，无需变更。
 - `backend/alembic/versions/<step-1 migration>`：不修改既有迁移。
-- `backend/app/api/conversations.py`、`search.py`：不修改。
 - `backend/app/ingest/`：不修改。
 
 ---
@@ -363,7 +365,7 @@ backend/
 - 一条 conversation 的文本同时含 `"machine learning"` 和 `"interview"`，同时归入 `ml-ai` 与 `career`。
 - 文本中不含任何 topic 关键词的 conversation，`topic_ids = []`。
 - 大小写混合（`"Python"`, `"PYTHON"`）均能命中，验证不区分大小写。
-- Dry-run 模式下不执行 topics upsert，不写入 `topic_ids`，不调用 commit（通过 CLI 或 tagger 编排测试验证）。
+- Dry-run 模式下不执行 topics upsert、不写入 `topic_ids`、不调用 commit：此行为当前仅通过手工执行 `pce-tag --dry-run` 并核对 DB 无变更来验证，自动化测试尚未覆盖 `tag_conversations()` / `upsert_topics()` 的 commit/rollback 路径。
 
 ### 9.2 Topic API 集成测试（依赖数据库）
 
@@ -378,21 +380,25 @@ backend/
 - 验证某 topic 下无 conversation 时返回 HTTP 200 `{ "items": [], "total": 0, ... }`。
 - 验证 `GET /topics/{id}/conversations` 的分页参数（`page`、`page_size`）行为与 conversation list 端点一致。
 
-### 9.3 真实数据验收
+### 9.3 真实数据验收结果
 
-在已有 784 条 conversation 的本地数据库中执行完整验收流程：
+> **验收数据规模**：7301 条 conversation（v0.1 实现期间累计导入，高于 §2 中记录的初始 784 条起点）。
 
-1. 运行 `pce-tag --dry-run`，检查输出中 coding、ml-ai、career 等 topic 的命中数量是否合理（不应全部为 0）。
-2. 运行 `pce-tag` 正式写入，确认输出 "n conversations tagged, m untagged"，untagged 数量在合理范围（预期 < 50%）。
-3. 调用 `GET /topics`，验证 7 个 topic 均返回，各有合理的 `conversation_count`（非全 0）。
-4. 调用 `GET /topics/coding/conversations`，查看返回的 conversation 标题，确认语义合理。
-5. 重复运行 `pce-tag` 两次，确认两次结果（tagged / untagged 计数及 `topic_ids` 写入值）完全一致（幂等性）。
+验收于 2026-05-20 在本地 Docker PostgreSQL 环境（`postgres:16-alpine`）完成：
+
+1. **`pce-tag --dry-run`**：7301 conversations processed，6048 tagged（83%），1253 untagged。各 topic 均有命中，非全零。
+2. **`pce-tag` 正式写入**：结果与 dry-run 一致（7301 / 6048 / 1253），7 topics upserted。
+3. **`GET /topics`**：7 个 topic 均返回，按 `conversation_count DESC` 正确排序：coding 4194 > math 2058 > life 1974 > academic 1543 > career 1155 > writing 1089 > ml-ai 797。
+4. **`GET /topics/coding/conversations`**：返回正确的分页结果，`topic_ids` 字段完整，conversation 语义合理。
+5. **`GET /topics/nonexistent/conversations`**：返回 HTTP 404 `{ "detail": "Topic not found" }`，符合预期。
+6. **幂等性**：连续运行 `pce-tag` 两次，两次输出（7301 / 6048 / 1253）完全一致。
+7. **dry-run 不写入**：dry-run 前后数据库 `topic_ids` 无变化，手工核查通过（自动化测试尚未覆盖此路径，见 §9.1）。
 
 ---
 
 ## 10. Assumptions and Open Risks
 
-- **假定：** v0.1 真实数据（784 条 Gemini Web HTML 活动块）的关键词分布能够使 7 个 topic 均获得合理数量的命中，不出现所有 conversation 集中于单一 topic 或大多数无命中的极端情况。若验收阶段（§9.3）发现命中率异常，通过调整 `config.py` 的关键词列表解决，不需要修改架构。
+- **已验证（§9.3）：** v0.1 真实数据（7301 条，含历史重复导入；初始起点 784 条见 §2）的关键词分布使 7 个 topic 均获得合理命中（83% tagged，7 个 topic 各有数百至数千条）。命中率分布合理，无需调整 `config.py`。
 - **假定：** `GET /topics` 的 `conversation_count` 使用 DB 侧 `unnest + GROUP BY` 聚合，在 v0.1 数据规模下无需额外缓存。若数据量增长，后续版本可评估物化统计表或缓存，不需要改变接口。
 - **已知约束：** Topic 定义以 `app/topics/config.py` 为单一来源，修改 config 后须重新运行 `pce-tag` 方可生效；PCE 不提供实时 re-tag 触发机制。
 - **已知约束：** 关键词子串匹配会产生误匹配（如 `"math"` 命中包含 `"aftermath"`）；v0.1 对误匹配容忍度较高，不引入词边界或更精确的分词机制；若误匹配率影响实际使用，由 v0.2+ 在对应 step 中补充 word boundary 处理。
