@@ -1,8 +1,8 @@
 ---
 step: step-4
 title: Console 界面集成契约
-last_updated: 2026-05-17
-status: pending review
+last_updated: 2026-05-21
+status: done
 source_overview: ./OVERVIEW.md
 ---
 
@@ -37,13 +37,13 @@ step-3 已实现三个只读 REST 端点，并在 `./step-3.md` 中标记为 `pe
 ### In Scope
 
 - 针对 Console 三类视图（conversation list / detail / search results）进行字段缺口分析。
-- 将分析结论落入正式契约文档 `docs/v0.1/console-api-contract.md`。
+- 将分析结论落入正式契约文档 `docs/console-api-contract.md`。
 - 契约文档覆盖：视图与 API 的字段映射、格式约定（时间戳、null 处理）、错误状态处理规则。
 - 若缺口分析发现 step-3 API 字段不足，在 step-3 内修补并以偏差记录方式追加到本文件的 Deviations 节。
 
 ### Deferred
 
-- topic 视图契约：延后至 step-5；step-5 完成后将 topic 相关视图的契约追加到 `console-api-contract.md`。
+- topic 视图契约：延后至 step-5；step-5 完成后将 topic 相关视图的契约追加到 `docs/console-api-contract.md`。
 - 写入端点契约（外部生产方向 PCE 写入）：见 `docs/WRITE_CONTRACT.md`，不在本 step 范围内。
 
 ### Not Doing
@@ -58,13 +58,13 @@ step-3 已实现三个只读 REST 端点，并在 `./step-3.md` 中标记为 `pe
 
 ### 4.1 契约文档形式与位置
 
-契约文档输出为 `docs/v0.1/console-api-contract.md`，而非 OpenAPI overlay 或代码内注释。理由：
+契约文档输出为 `docs/console-api-contract.md`，而非 OpenAPI overlay 或代码内注释。理由：
 
 - 契约内容包含视图语义约定（如 null title 占位符文案约定、error state 显示规则），这类语义无法仅用 JSON Schema 表达。
-- v0.1 阶段 API 变化频繁，markdown 文档更新成本低于维护两份 schema 格式。
+- markdown 文档更新成本低于维护两份 schema 格式。
 - Console 项目作为契约消费方，以文档共识为准；后续若 Console 接入自动化契约测试工具，再评估是否引入 OpenAPI overlay。
 
-`console-api-contract.md` 在 `docs/v0.1/` 目录下，与版本 overview 和 step 文档平级，反映其对当前版本的从属关系。当 v0.1 版本完成时，该文件随版本归档，v0.2 按需新建或继承。
+`console-api-contract.md` 放置于 `docs/` 根目录下，作为长期维护文档跨版本延续，而非随版本归档；各版本的变更以追加方式落入文档末尾的变更历史节。
 
 ### 4.2 字段缺口分析结论
 
@@ -149,7 +149,7 @@ PCE backend 异常时，Console 依据以下规则展示稳定状态：
 
 ### 4.5 契约文档结构
 
-`docs/v0.1/console-api-contract.md` 包含以下章节：
+`docs/console-api-contract.md` 包含以下章节：
 
 1. **定位**：本契约适用范围、版本与有效期（v0.1 有效，v0.2+ 需重新确认或继承）。
 2. **连接信息**：base URL 约定（本地开发默认 `http://localhost:8000`，生产环境由 Console 项目注入环境变量）；Content-Type 为 `application/json`；无认证（v0.1 本地部署，不引入 auth）。
@@ -165,8 +165,8 @@ PCE backend 异常时，Console 依据以下规则展示稳定状态：
 ### 新增文件
 
 ```
-docs/v0.1/
-  console-api-contract.md    # Console 集成契约文档（本 step 的核心产出）
+docs/
+  console-api-contract.md    # Console 集成契约文档（本 step 的核心产出，长期维护）
 ```
 
 ### 不修改文件
@@ -187,7 +187,7 @@ docs/v0.1/
 
 ### Phase 2 — 撰写契约文档
 
-依照 §4.5 定义的结构撰写 `docs/v0.1/console-api-contract.md`：
+依照 §4.5 定义的结构撰写 `docs/console-api-contract.md`：
 
 1. 填写各视图的字段映射表，字段来源直接引用 step-3 当前实现与 step-3 §8 的 API 接口定义中的 JSON 字段路径（如 `items[].id`、`messages[].role`）。
 2. 填写错误状态契约表，补充 Console 侧展示文案建议（参考 §4.3）。

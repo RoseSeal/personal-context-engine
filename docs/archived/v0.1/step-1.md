@@ -15,7 +15,7 @@ source_overview: ./OVERVIEW.md
 - **Deliverables:** 可运行的后端项目（FastAPI + PostgreSQL），数据库迁移脚本，三张核心表已创建。
 - **Step DoD:**
   1. 项目目录结构就位（FastAPI、Alembic 或等效迁移工具、PostgreSQL 连接配置）。
-  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `../../overview.md` 标准化 Schema 章节定义。
+  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `../../../overview.md` 标准化 Schema 章节定义。
   3. 本地开发环境可运行后端服务，数据库连接正常，健康检查端点可达。
 - **Scope ceiling:** 不实现业务逻辑，不实现任何 API 路由，不启动前端，不引入 pgvector 扩展。
 
@@ -78,7 +78,7 @@ step-1 采用 SQLAlchemy 2.x 的同步会话，而不在当前阶段引入异步
 
 ### 4.4 Database Shape and Constraints
 
-三张表严格对应 `../../overview.md` 标准化 Schema 章节的最小 Schema，并在数据库层补充足以支撑后续 step 的约束。
+三张表严格对应 `../../../overview.md` 标准化 Schema 章节的最小 Schema，并在数据库层补充足以支撑后续 step 的约束。
 
 ```sql
 raw_archive_items (

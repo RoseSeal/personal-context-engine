@@ -16,31 +16,26 @@ The project is built around a simple constraint: the lower layers must be stable
 
 ## Current Status
 
-The repository is in the `v0.1` data-foundation phase.
+`v0.1` is complete (data foundation, archived under `docs/archived/v0.1/`). The repository is now drafting `v0.2`.
 
-Implemented:
+`v0.1` shipped:
 
-- FastAPI backend project structure.
-- PostgreSQL data model with Alembic migrations.
-- Core tables for `RawArchiveItem`, `Conversation`, and `MessageRecord`.
-- Health check endpoint at `GET /healthz`.
-- Gemini Web Google Takeout import pipeline.
-- CLI entry point registered as `pce-import`.
-- Idempotent import behavior using checksums and database constraints.
-- Parser support for JSON, HTML, ZIP, and extracted Takeout directories.
-- Backend tests for health checks and import behavior.
+- FastAPI backend with PostgreSQL via Alembic migrations.
+- Core tables: `RawArchiveItem`, `Conversation`, `MessageRecord`, `Topic`.
+- Gemini Web Google Takeout import pipeline (`pce-import`), idempotent via checksum + uniqueness constraints; supports JSON, HTML, ZIP, and extracted directories.
+- Read-only HTTP API: conversation list, conversation detail, keyword search, topic list, topic conversations, health check.
+- Rule-based topic tagging via `pce-tag`.
+- Console-facing contract documented in `docs/console-api-contract.md`.
 
-In progress:
+`v0.2` in draft:
 
-- Hardening Gemini Web import behavior against real export edge cases.
-- Preparing the API layer for conversation list, detail, and keyword search.
+- Multi-source schema: `RawEvidence` / `SourceEvent` / `MemoryItem` replaces v0.1's conversation-only model.
+- Three AI chat product importers: Gemini Web (activity granularity fix), ChatGPT, Claude.
+- Two non-conversation source intakes: DID reading events, Console Tasks semantic work journal events.
+- Memory-centric API contract (`memory-api-contract.md`) replaces the v0.1 console contract; old contract will be archived.
+- Initial write contract for local-only DID / Console Tasks ingestion.
 
-Not implemented yet:
-
-- Conversation browsing API.
-- Frontend UI.
-- Topic tagging and topic pages.
-- Vector search, summaries, timeline, direct chat, or insight generation.
+Out of scope until later versions: Mobile Bridge, Lazy Pet, diary, derived profiles, vector retrieval, direct chat, insight generation, agent_tool platforms (Claude Code / Codex / Gemini CLI). See `overview.md` and `docs/v0.2/OVERVIEW.md` for the full boundary.
 
 ## Architecture
 
@@ -147,22 +142,18 @@ pce-import --file /path/to/takeout --account-label personal
 
 ## Roadmap
 
-`v0.1` definition of done:
+`v0.1` (done): Gemini Web data foundation — import, normalized storage, list / detail / search / topics read-only API. See `docs/archived/v0.1/`.
 
-- Import at least one real Gemini Web export without dropping conversations or messages.
-- Preserve the raw archive payload without mutation.
-- Provide conversation list and detail APIs.
-- Provide keyword search over conversation titles and message content.
-- Provide basic rule-based topic tagging and topic pages.
-- Keep the system usable without multi-platform import, vector search, direct chat, or insight generation.
+`v0.2` (active draft): Multi-source memory core — schema reshape to `RawEvidence` / `SourceEvent` / `MemoryItem`; Gemini / ChatGPT / Claude importers; DID + Console Tasks write contract; memory-centric API replacing the v0.1 console contract. See `docs/v0.2/OVERVIEW.md`.
 
-`v0.2+` candidates:
+Beyond `v0.2`:
 
-- Semantic retrieval and context compilation.
-- Conversation summaries and timeline views.
-- Topic-aware retrieval.
-- Direct chat that can inject relevant historical context.
-- Pattern and decision insights derived from summaries and metadata.
+- `v0.3`: diary intake and Lazy Pet episode / memory file integration; activate `privacy_class` usage controls.
+- `v0.4`: Mobile Bridge personal records (diary quick capture, expense, authorized payload).
+- `v0.5+`: derived user / project profiles, interest trends, context pack API.
+- `v1.0+`: insight and cognitive analysis (decision chains, learning curves, blind-spot detection).
+
+Always-out-of-scope: SaaS commercialization; sending raw conversations to third-party APIs; full entity-level GraphRAG.
 
 ## Privacy Boundary
 
@@ -171,6 +162,7 @@ Personal Context Engine is designed as local-first software. Raw conversation ar
 ## Documentation
 
 - [overview.md](overview.md): project positioning, architecture, scope, non-goals, and roadmap.
-- [docs/v0.1/OVERVIEW.md](docs/v0.1/OVERVIEW.md): executable `v0.1` boundary and step breakdown.
-- [docs/v0.1/step-1.md](docs/v0.1/step-1.md): completed backend and schema foundation.
-- [docs/v0.1/step-2.md](docs/v0.1/step-2.md): Gemini Web import design and implementation boundary.
+- [docs/v0.2/OVERVIEW.md](docs/v0.2/OVERVIEW.md): active version — multi-source memory core, schema reshape, and Gemini/ChatGPT/Claude import.
+- [docs/archived/v0.1/OVERVIEW.md](docs/archived/v0.1/OVERVIEW.md): completed `v0.1` boundary and step breakdown (data foundation).
+- [docs/archived/v0.1/step-1.md](docs/archived/v0.1/step-1.md): backend and schema foundation as shipped in `v0.1`.
+- [docs/archived/v0.1/step-2.md](docs/archived/v0.1/step-2.md): Gemini Web import as shipped in `v0.1`.

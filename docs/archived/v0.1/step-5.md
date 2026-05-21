@@ -1,8 +1,8 @@
 ---
 step: step-5
 title: 基础 Topic 标注与 Console Topic 契约
-last_updated: 2026-05-20
-status: pending review
+last_updated: 2026-05-21
+status: done
 source_overview: ./OVERVIEW.md
 ---
 
@@ -27,7 +27,7 @@ source_overview: ./OVERVIEW.md
 
 ## 2. Current State
 
-step-3 已完成，路由框架就绪：`app/api/`（conversations、search、health）、`app/schemas/`、`app/db/deps.py` 均已落地。step-4 已产出 `docs/v0.1/console-api-contract.md`，其 §8 明确将 topic 视图契约延后至 step-5。
+step-3 已完成，路由框架就绪：`app/api/`（conversations、search、health）、`app/schemas/`、`app/db/deps.py` 均已落地。step-4 已产出 `docs/console-api-contract.md`，其 §8 明确将 topic 视图契约延后至 step-5。
 
 现有 Schema 中，`message_records.topic_ids TEXT[] NOT NULL DEFAULT '{}'` 已在 step-1 建立，当前所有记录的 topic_ids 为空数组。`conversations` 表无 `topic_ids` 列。尚无 `topics` 表。
 
@@ -45,7 +45,7 @@ step-5 的起点：数据已导入（784 条 conversation，1564 条 message）�
 - Propagation：conversation 获得的 topic_ids 完整传播至其所有 message_records。
 - CLI 命令 `pce-tag`：正式运行时先将 topics 配置写入 DB（幂等 upsert），再对所有 conversation 执行标注；dry-run 仅计算并打印匹配结果，不写 DB；全程可重复运行。
 - API 端点：`GET /topics` 与 `GET /topics/{id}/conversations`，注册至 `app/main.py`。
-- 更新 `docs/v0.1/console-api-contract.md`：追加 topic list 与 topic conversations 视图的字段契约（step-4 明确留给本 step 补充）。
+- 更新 `docs/console-api-contract.md`：追加 topic list 与 topic conversations 视图的字段契约（step-4 明确留给本 step 补充）。
 
 ### Deferred
 
@@ -249,7 +249,7 @@ backend/
 - `backend/app/api/conversations.py`：`GET /conversations` 与 `GET /conversations/{id}` 两个端点均输出 `topic_ids` 字段。
 - `backend/app/api/search.py`：全文搜索结果去重逻辑改为 `.distinct(Conversation.id)` 以解决 JOIN 展开导致的重复行。
 - `backend/pyproject.toml`：新增 `pce-tag = "app.cli.tag_cmd:main"` 脚本。
-- `docs/v0.1/console-api-contract.md`：追加 topic 视图契约章节，更新 §8"不在本契约内"。
+- `docs/console-api-contract.md`：追加 topic 视图契约章节，更新 §8"不在本契约内"。
 
 ### 不修改文件
 
@@ -295,7 +295,7 @@ backend/
 ### Phase 5 — 集成测试与契约更新
 
 1. 实现 `tests/api/test_topics.py`（依赖 `PCE_TEST_DATABASE_URL`，未设置时跳过）：覆盖 §9.2 所列场景。
-2. 更新 `docs/v0.1/console-api-contract.md`：追加 topic 视图契约章节，更新 §8。
+2. 更新 `docs/console-api-contract.md`：追加 topic 视图契约章节，更新 §8。
 
 ---
 
@@ -402,7 +402,7 @@ backend/
 - **假定：** `GET /topics` 的 `conversation_count` 使用 DB 侧 `unnest + GROUP BY` 聚合，在 v0.1 数据规模下无需额外缓存。若数据量增长，后续版本可评估物化统计表或缓存，不需要改变接口。
 - **已知约束：** Topic 定义以 `app/topics/config.py` 为单一来源，修改 config 后须重新运行 `pce-tag` 方可生效；PCE 不提供实时 re-tag 触发机制。
 - **已知约束：** 关键词子串匹配会产生误匹配（如 `"math"` 命中包含 `"aftermath"`）；v0.1 对误匹配容忍度较高，不引入词边界或更精确的分词机制；若误匹配率影响实际使用，由 v0.2+ 在对应 step 中补充 word boundary 处理。
-- **跨 step 影响：** 本 step 修改 `docs/v0.1/console-api-contract.md`（step-4 产物），须在 Phase 5 内完成更新，确保 step-4 文档在 v0.1 完成时状态完整。
+- **跨 step 影响：** 本 step 修改 `docs/console-api-contract.md`（step-4 产物），须在 Phase 5 内完成更新，确保 step-4 文档在 v0.1 完成时状态完整。
 
 ---
 

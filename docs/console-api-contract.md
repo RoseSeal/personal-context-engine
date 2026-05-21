@@ -1,18 +1,17 @@
-# PCE Console API Contract - v0.1
+# PCE Console API Contract
 
 ## 1. 定位
 
-本文档定义 Personal Context Engine（PCE）在 `v0.1` 阶段向 Console Memory 界面提供的只读 HTTP API 契约。
+本文档定义 Personal Context Engine（PCE）向 Console Memory 界面提供的只读 HTTP API 契约。本文档长期维护，随功能迭代在原文件上追加或修订；版本变更记录在末尾的 §10 变更历史中。
 
-本契约适用于以下三类 Console 视图：
+本契约适用于以下 Console 视图：
 
 - conversation list
 - conversation detail
 - search results
+- topic views
 
 本契约仅描述 PCE 保证提供的字段、响应格式与错误状态处理规则，不约束 Console 的内部路由结构、组件命名、状态管理方式或前端框架。
-
-`v0.1` 完成后，本文档随 `docs/v0.1/` 版本文档一起归档。`v0.2+` 若继续沿用本契约，应在对应版本中重新确认或继承。
 
 ## 2. 连接信息
 
@@ -21,12 +20,12 @@
 | 默认本地 base URL | `http://localhost:8000` |
 | base URL 注入方式 | Console 项目通过环境变量或本地配置注入 |
 | Content-Type | `application/json` |
-| 认证 | `v0.1` 不引入认证机制 |
+| 认证 | 当前不引入认证机制；远程访问启用时在对应版本中补充 |
 | API 风格 | 只读 REST API |
 | Health check | `GET /healthz`；兼容 Console Settings 当前健康检查路径 `GET /health` |
 | CORS | 允许本地 Console dev / Tauri origin 访问只读 GET API |
 
-Console 不应在代码中硬编码生产或长期固定地址。`v0.1` 默认本地访问 PCE；若后续版本允许网络访问，应在对应版本中补充认证与访问控制契约。
+Console 不应在代码中硬编码生产或长期固定地址。当前默认本地访问 PCE；若后续版本允许网络访问，应在对应版本中补充认证与访问控制契约。
 
 ## 3. Conversation List
 
@@ -55,7 +54,7 @@ GET /conversations?page=<page>&page_size=<page_size>&platform=<platform>
 | `items[].title` | string | yes | 列表标题；为 `null` 时由 Console 显示本地占位文案 |
 | `items[].started_at` | string | yes | 起始时间展示 |
 | `items[].updated_at` | string | yes | 更新时间展示与排序提示 |
-| `items[].topic_ids` | array | no | 基础 topic 标识；step-5 运行 `pce-tag` 后用于列表页 topic 标签展示 |
+| `items[].topic_ids` | array | no | 基础 topic 标识；运行 `pce-tag` 后用于列表页 topic 标签展示 |
 | `total` | integer | no | 分页总数 |
 | `page` | integer | no | 当前页码 |
 | `page_size` | integer | no | 当前每页数量 |
@@ -73,7 +72,7 @@ GET /conversations?page=<page>&page_size=<page_size>&platform=<platform>
 }
 ```
 
-Console 应将该状态展示为空状态，而不是错误状态。建议展示文案为“暂无历史对话”。
+Console 应将该状态展示为空状态，而不是错误状态。建议展示文案为"暂无历史对话"。
 
 ## 4. Conversation Detail
 
@@ -101,11 +100,11 @@ GET /conversations/{id}
 | `messages[].content` | string | no | 消息正文原始字符串 |
 | `messages[].timestamp` | string | yes | 消息时间；为 `null` 时 Console 不显示时间标注 |
 | `messages[].source_message_id` | string | yes | 源消息标识 |
-| `messages[].topic_ids` | array | no | 基础 topic 标识；step-5 运行 `pce-tag` 后与所属 conversation 的 `topic_ids` 保持一致 |
+| `messages[].topic_ids` | array | no | 基础 topic 标识；与所属 conversation 的 `topic_ids` 保持一致 |
 
 ### Ordering
 
-PCE 保证 `messages` 已按 conversation 回放顺序返回。当前 step-3 实现使用 `timestamp ASC NULLS LAST`、`role_order ASC`、`source_message_id ASC NULLS LAST` 排序，保证同一 timestamp 下 `user` 消息先于 `assistant` 消息。
+PCE 保证 `messages` 已按 conversation 回放顺序返回。当前实现使用 `timestamp ASC NULLS LAST`、`role_order ASC`、`source_message_id ASC NULLS LAST` 排序，保证同一 timestamp 下 `user` 消息先于 `assistant` 消息。
 
 Console 不应在客户端重新排序 `messages`，除非后续版本契约明确变更。
 
@@ -119,7 +118,7 @@ Console 不应在客户端重新排序 `messages`，除非后续版本契约明�
 }
 ```
 
-Console 可导航回列表页，或展示“对话不存在”提示。该状态是业务状态，不应展示为 PCE 离线。
+Console 可导航回列表页，或展示"对话不存在"提示。该状态是业务状态，不应展示为 PCE 离线。
 
 ## 5. Search Results
 
@@ -171,7 +170,7 @@ GET /search?q=<keyword>&limit=<limit>&offset=<offset>
 }
 ```
 
-Console 应将该状态展示为空搜索结果，而不是错误状态。建议展示文案为“未找到相关对话”。
+Console 应将该状态展示为空搜索结果，而不是错误状态。建议展示文案为"未找到相关对话"。
 
 ### Blank Query
 
@@ -185,17 +184,17 @@ Console 应将该状态展示为空搜索结果，而不是错误状态。建议
 }
 ```
 
-Console 应在提交前进行客户端校验，避免触发该状态；若触发，可展示“请输入搜索关键词”。
+Console 应在提交前进行客户端校验，避免触发该状态；若触发，可展示"请输入搜索关键词"。
 
 ## 6. 错误状态契约
 
 | 场景 | PCE 返回 | Console 展示约定 |
 |---|---|---|
-| PCE 进程不可达，例如网络超时或拒绝连接 | 无响应 | 显示“记忆服务暂时不可用”占位状态，不崩溃 |
+| PCE 进程不可达，例如网络超时或拒绝连接 | 无响应 | 显示"记忆服务暂时不可用"占位状态，不崩溃 |
 | PCE 返回 5xx | HTTP 500，`{ "detail": "Internal server error" }` | 按离线状态处理 |
 | PCE 返回 5xx 且响应体包含 `detail` | HTTP 5xx | 不向用户透传 `detail` 内容 |
 | Conversation 列表为空 | HTTP 200，`items = []`、`total = 0` | 显示空列表状态 |
-| Conversation 不存在 | HTTP 404，`{ "detail": "Conversation not found" }` | 显示“对话不存在”或导航回列表 |
+| Conversation 不存在 | HTTP 404，`{ "detail": "Conversation not found" }` | 显示"对话不存在"或导航回列表 |
 | 搜索无结果 | HTTP 200，`results = []`、`total = 0` | 显示空搜索结果 |
 | 搜索关键词为空 | HTTP 422，`{ "detail": "Search query must not be blank" }` | 提示输入搜索关键词 |
 
@@ -209,14 +208,14 @@ HTTP 200 的空结果是正常业务状态，Console 不得将其处理为错误
 |---|---|
 | 时间戳 | ISO 8601 字符串，由 FastAPI 序列化；Console 按 UTC 解析后转本地时区显示 |
 | `null` 时间戳 | JSON `null`；Console 不显示时间标注 |
-| `null` title | JSON `null`；Console 显示本地占位文案，例如“无标题对话” |
-| `content` | 原始字符串；PCE v0.1 不声明 Markdown 语义，不提供格式标注 |
+| `null` title | JSON `null`；Console 显示本地占位文案，例如"无标题对话" |
+| `content` | 原始字符串；PCE 当前不声明 Markdown 语义，不提供格式标注 |
 | `platform` | 当前实现包含 `gemini_web`，Console 不应硬编码为唯一合法值 |
 | `match_type` | 字面量 `title` 或 `content` |
 | `snippet` | 纯文本片段，可能以 `...` 开头或结尾 |
 | `metadata` | JSON object；字段内容可随导入来源变化，Console 不应依赖未在本文档列出的内部 key |
 
-Console 若选择 Markdown 渲染 `content`，必须自行处理 escaping 与 sanitization。PCE v0.1 不保证 `content` 是合法 Markdown，也不提供 HTML 安全标记。
+Console 若选择 Markdown 渲染 `content`，必须自行处理 escaping 与 sanitization。PCE 当前不保证 `content` 是合法 Markdown，也不提供 HTML 安全标记。
 
 ## 8. Topic Views
 
@@ -283,7 +282,7 @@ Console 应将空 topic conversation list 展示为空状态，而不是错误�
 
 ## 9. 不在本契约内
 
-以下能力不属于 `v0.1` 契约：
+以下能力不属于当前契约：
 
 - direct chat
 - insight 面板
@@ -292,4 +291,10 @@ Console 应将空 topic conversation list 展示为空状态，而不是错误�
 - Console 前端实现细节
 - 认证、授权与远程访问控制
 
-外部生产方向 PCE 写入契约由 `../WRITE_CONTRACT.md` 管理，不在本文档中定义。
+外部生产方向 PCE 写入契约由 `WRITE_CONTRACT.md` 管理，不在本文档中定义。
+
+## 10. 变更历史
+
+| 版本 | 日期 | 变更摘要 |
+|---|---|---|
+| v0.1 | 2026-05 | 初始版本：conversations、search、topics 三类视图契约；`pce-tag` topic 标注支持 |

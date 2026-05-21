@@ -1,8 +1,8 @@
 ---
 step: step-3
 title: 后端 API（列表、详情、关键词检索）
-last_updated: 2026-05-17
-status: pending review
+last_updated: 2026-05-21
+status: done
 source_overview: ./OVERVIEW.md
 ---
 

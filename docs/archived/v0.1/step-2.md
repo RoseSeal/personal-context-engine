@@ -1,8 +1,8 @@
 ---
 step: step-2
 title: Gemini Web 解析器与导入管道
-last_updated: 2026-05-05
-status: pending review
+last_updated: 2026-05-21
+status: done
 source_overview: ./OVERVIEW.md
 ---
 

@@ -1,14 +1,14 @@
 ---
 name: v0.1
 description: 数据地基与最小可见版本——打通 Gemini Web 导入到列表/检索/Topic 浏览的完整链路
-last_updated: 2026-04-23
-status: active
-derives_from: ../../overview.md#版本路线
+last_updated: 2026-05-21
+status: done
+derives_from: ../../../overview.md#版本路线
 ---
 
 # Personal Context Engine — v0.1 Overview
 
-> 本文档将 `../../overview.md` 中的 `v0.1` 范围收紧为可执行版本边界，用于约束后续 step 与代码实现。
+> 本文档将 `../../../overview.md` 中的 `v0.1` 范围收紧为可执行版本边界，用于约束后续 step 与代码实现。
 
 ---
 
@@ -59,7 +59,7 @@ derives_from: ../../overview.md#版本路线
 - **Deliverables:** 可运行的后端项目（FastAPI + PostgreSQL），数据库迁移脚本，三张核心表已创建。
 - **Step DoD:**
   1. 项目目录结构就位（FastAPI、Alembic 或等效迁移工具、PostgreSQL 连接配置）。
-  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `../../overview.md` 标准化 Schema 章节定义。
+  2. `RawArchiveItem`、`Conversation`、`MessageRecord` 三张表按标准化 Schema 创建，字段与约束符合 `../../../overview.md` 标准化 Schema 章节定义。
   3. 本地开发环境可运行后端服务，数据库连接正常，健康检查端点可达。
 - **Scope ceiling:** 不实现业务逻辑，不实现任何 API 路由，不启动前端，不引入 pgvector 扩展。
 
