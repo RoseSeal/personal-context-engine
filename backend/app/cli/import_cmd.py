@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
+from app.db.legacy_guard import install_legacy_guard
 from app.ingest.base import ParseError
 from app.ingest.gemini_web import GeminiWebParser
 from app.models.conversation import Conversation
@@ -54,6 +55,7 @@ def import_gemini_web_file(
 
     engine = create_engine(db_url or settings.database_url, pool_pre_ping=True)
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    install_legacy_guard(session_factory, engine)
     with session_factory() as session:
         return _import_parse_result(session, parse_result, checksum, account_label)
 

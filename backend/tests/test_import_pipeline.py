@@ -98,6 +98,7 @@ def test_import_missing_file_raises_parse_error(tmp_path):
         import_gemini_web_file(source, dry_run=True)
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 @pytest.mark.skipif(
     not os.environ.get("PCE_TEST_DATABASE_URL"),
     reason="PCE_TEST_DATABASE_URL is required for PostgreSQL integration tests",

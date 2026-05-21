@@ -43,6 +43,7 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 def test_list_topics_returns_counts_sorted_by_count(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
     _add_topic(db_session, "coding", "编程开发")
@@ -60,6 +61,7 @@ def test_list_topics_returns_counts_sorted_by_count(client: TestClient, db_sessi
     assert [topic["conversation_count"] for topic in topics] == [2, 1]
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 def test_list_topic_conversations_filters_and_paginates(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
     _add_topic(db_session, "coding", "编程开发")

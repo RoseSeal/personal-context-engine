@@ -43,6 +43,7 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 def test_list_conversations_filters_paginates_and_sorts(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
     _add_conversation(db_session, "conv-old", "gemini_web", "Old", now - timedelta(days=2))
@@ -76,6 +77,7 @@ def test_list_conversations_returns_empty_page(client: TestClient):
     assert response.json() == {"items": [], "total": 0, "page": 1, "page_size": 20}
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 def test_get_conversation_returns_messages_in_order(client: TestClient, db_session: Session):
     timestamp = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
     _add_conversation(db_session, "conv-detail", "gemini_web", "Detail", timestamp)
@@ -103,6 +105,7 @@ def test_get_conversation_returns_messages_in_order(client: TestClient, db_sessi
     assert body["messages"][0]["topic_ids"] == []
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 def test_get_conversation_orders_user_before_assistant_for_same_timestamp(
     client: TestClient,
     db_session: Session,

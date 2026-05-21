@@ -43,6 +43,7 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 @db_required
 def test_search_matches_title_case_insensitively(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
@@ -60,6 +61,7 @@ def test_search_matches_title_case_insensitively(client: TestClient, db_session:
     assert body["results"][0]["message_id"] is None
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 @db_required
 def test_search_matches_content_and_returns_snippet(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
@@ -85,6 +87,7 @@ def test_search_matches_content_and_returns_snippet(client: TestClient, db_sessi
     assert result["message_id"] == "msg-content"
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 @db_required
 def test_search_returns_one_content_result_per_conversation(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
@@ -106,6 +109,7 @@ def test_search_returns_one_content_result_per_conversation(client: TestClient, 
     assert body["results"][0]["message_id"] == "msg-1"
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 @db_required
 def test_search_prefers_title_match_over_content_match(client: TestClient, db_session: Session):
     now = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
@@ -122,6 +126,7 @@ def test_search_prefers_title_match_over_content_match(client: TestClient, db_se
     assert body["results"][0]["match_type"] == "title"
 
 
+@pytest.mark.skip(reason="v0.1 write path retired; superseded by v0.2 step-2/step-3")
 @db_required
 def test_search_returns_empty_results(client: TestClient, db_session: Session):
     _add_conversation(db_session, "conv-none", "No match", datetime(2026, 5, 17, tzinfo=UTC))

@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
+from app.db.legacy_guard import install_legacy_guard
 from app.topics.tagger import tag_conversations, upsert_topics
 
 
@@ -18,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
 
     engine = create_engine(args.db_url or settings.database_url, pool_pre_ping=True)
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    install_legacy_guard(session_factory, engine)
 
     with session_factory() as session:
         if args.dry_run:

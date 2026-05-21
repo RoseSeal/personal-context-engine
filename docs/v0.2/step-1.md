@@ -424,3 +424,28 @@ Phase 顺序不强制；A / B / C 之间无代码依赖，但 review 建议按�
 ### 12.2 `conftest.py` `legacy_guard_disabled` fixture 使用 module scope
 
 **原因：** `migrated_engine` fixture 是 module-scoped，pytest 要求其依赖的 fixture scope ≥ module，故 `legacy_guard_disabled` 声明为 `scope="module"`。
+
+### 12.3 `RawEvidence` NULL cutoff 幂等性：复合唯一约束改为两个 partial unique index（doc-code-inconsistency）
+
+**实际实现：** 移除原计划的 `UNIQUE (source_system, source_id, evidence_cutoff_date)` 普通约束，改为：
+- `uq_raw_evidence_system_id_cutoff`：partial index on `(source_system, source_id, evidence_cutoff_date) WHERE evidence_cutoff_date IS NOT NULL`
+- `uq_raw_evidence_system_id_null_cutoff`：partial index on `(source_system, source_id) WHERE evidence_cutoff_date IS NULL`
+
+**原因：** PostgreSQL 普通 UNIQUE 约束将 NULL 视为不等于任何值（包括另一个 NULL），导致 `(sys, id, NULL)` 可重复插入。平台导出文件解析失败时 cutoff 落 NULL，此场景下原计划约束无法保证幂等。
+
+**影响：** Alembic 0003 迁移、`raw_evidence.py` 模型的 `__table_args__` 均已更新。约束名称（及相关测试的 match 字符串）已同步更新。
+
+### 12.4 legacy guard 覆盖 Core DML 路径（doc-code-inconsistency）
+
+**实际实现：**
+- `legacy_guard.py` 新增 `_before_execute` 引擎级事件监听（`ConnectionEvents.before_execute`），拦截 Core `session.execute(insert/update/delete(...))`。
+- `install_legacy_guard(session_factory, engine=None)` 新增 `engine` 参数；未传入时自动从 `session_factory.kw['bind']` 获取；同时安装 `before_flush`（ORM 路径）与 `before_execute`（Core DML 路径）。
+- `import_cmd.py` 和 `tag_cmd.py` 各自创建的本地 `session_factory` 上调用 `install_legacy_guard`，消除绕过漏洞。
+
+**原因：** `import_cmd.py` 使用 Core `insert(Conversation)` / `insert(MessageRecord)` 语句，绕过了原 `before_flush` 监听；且自建 `sessionmaker` 未挂载 guard。
+
+### 12.5 `raw_ref.py` 读取 `Settings.raw_ref_root`（doc-code-inconsistency）
+
+**实际实现：** `_default_root()` 延迟导入 settings，优先返回 `settings.raw_ref_root`，为 None 时回退到仓库默认路径。
+
+**原因：** 原实现中 `PCE_RAW_REF_ROOT` 环境变量配置了 `settings.raw_ref_root` 但 `_default_root()` 从未读取它，导致 env 覆盖静默失效。
