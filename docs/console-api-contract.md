@@ -1,5 +1,7 @@
 # PCE Console API Contract
 
+> **注意**：本契约属于 v0.1 数据地基阶段。在 v0.2 `step-4` 完成后，本契约将被 `memory-api-contract.md` 取代并归档。当前后端 API 仍基于此契约运行。
+
 ## 1. 定位
 
 本文档定义 Personal Context Engine（PCE）向 Console Memory 界面提供的只读 HTTP API 契约。本文档长期维护，随功能迭代在原文件上追加或修订；版本变更记录在末尾的 §10 变更历史中。

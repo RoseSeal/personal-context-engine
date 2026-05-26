@@ -2,12 +2,12 @@
 step: step-1
 title: Schema 重塑与迁移路径
 version: v0.2
-status: draft
+status: active
 last_updated: 2026-05-21
 derives_from: ./OVERVIEW.md#step-1--schema-重塑与迁移路径
 ---
 
-> 执行状态：pending review
+> 执行状态：completed
 
 # step-1 — Schema 重塑与迁移路径
 

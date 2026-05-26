@@ -10,9 +10,8 @@
   source_system: gemini_web / chatgpt / claude / did / console_tasks / pce
 """
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Index, Text
 from sqlalchemy import DateTime
-from sqlalchemy import Index
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import text
@@ -29,7 +28,8 @@ class RawEvidence(Base):
               unique=True, postgresql_where=text("evidence_cutoff_date IS NOT NULL")),
         Index("uq_raw_evidence_system_id_null_cutoff", "source_system", "source_id",
               unique=True, postgresql_where=text("evidence_cutoff_date IS NULL")),
-        UniqueConstraint("checksum", name="uq_raw_evidence_checksum"),
+        # checksum 不再承担 UNIQUE 约束（migration 0004 已放宽）；仅保留非唯一索引供内容查询。
+        Index("ix_raw_evidence_checksum", "checksum"),
         CheckConstraint("(raw_body IS NULL) <> (raw_ref IS NULL)", name="ck_raw_evidence_body_xor_ref"),
         CheckConstraint("is_reference_only = (raw_ref IS NOT NULL)", name="ck_raw_evidence_ref_flag_consistent"),
         CheckConstraint("raw_format IN ('json','markdown','html','text','binary_ref')", name="ck_raw_evidence_raw_format"),

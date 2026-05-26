@@ -16,24 +16,21 @@ The project is built around a simple constraint: the lower layers must be stable
 
 ## Current Status
 
-`v0.1` is complete (data foundation, archived under `docs/archived/v0.1/`). The repository is now drafting `v0.2`.
+`v0.1` is complete (data foundation, archived under `docs/archived/v0.1/`). The repository is now implementing `v0.2`.
 
 `v0.1` shipped:
 
 - FastAPI backend with PostgreSQL via Alembic migrations.
 - Core tables: `RawArchiveItem`, `Conversation`, `MessageRecord`, `Topic`.
-- Gemini Web Google Takeout import pipeline (`pce-import`), idempotent via checksum + uniqueness constraints; supports JSON, HTML, ZIP, and extracted directories.
-- Read-only HTTP API: conversation list, conversation detail, keyword search, topic list, topic conversations, health check.
-- Rule-based topic tagging via `pce-tag`.
+- Read-only HTTP API: conversation list, conversation detail, keyword search, topic list, topic conversations.
 - Console-facing contract documented in `docs/console-api-contract.md`.
 
-`v0.2` in draft:
+`v0.2` status (In Progress):
 
-- Multi-source schema: `RawEvidence` / `SourceEvent` / `MemoryItem` replaces v0.1's conversation-only model.
-- Three AI chat product importers: Gemini Web (activity granularity fix), ChatGPT, Claude.
-- Two non-conversation source intakes: DID reading events, Console Tasks semantic work journal events.
-- Memory-centric API contract (`memory-api-contract.md`) replaces the v0.1 console contract; old contract will be archived.
-- Initial write contract for local-only DID / Console Tasks ingestion.
+- **Data Model Layer (Done)**: `RawEvidence` / `SourceEvent` / `MemoryItem` schema is implemented and active for new ingestion paths.
+- **Ingest Layer (Partial)**: Gemini Web Takeout importer is updated to the `v0.2` activity-granularity model (`pce-import`). ChatGPT and Claude importers are planned for `v0.2` step-3.
+- **Retrieval Layer (Pending)**: The API still serves `v0.1` schema via the old tables. Memory-centric API contract (`memory-api-contract.md`) is planned for `v0.2` step-4 to replace the `v0.1` contract.
+- **Migration**: `v0.1` data is preserved in legacy tables; `v0.2` requires re-importing raw data into the new schema.
 
 Out of scope until later versions: Mobile Bridge, Lazy Pet, diary, derived profiles, vector retrieval, direct chat, insight generation, agent_tool platforms (Claude Code / Codex / Gemini CLI). See `overview.md` and `docs/v0.2/OVERVIEW.md` for the full boundary.
 

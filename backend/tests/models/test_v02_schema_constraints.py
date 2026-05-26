@@ -164,12 +164,24 @@ def test_raw_evidence_different_cutoff_coexists(db_session):
     db_session.commit()
 
 
+@pytest.mark.skip(
+    reason="migration 0004 (step-2) relaxes checksum to non-unique index; "
+    "same checksum is now allowed for different (source_system, source_id) pairs"
+)
 def test_raw_evidence_duplicate_checksum_raises(db_session):
     db_session.add(_re("cks1", checksum="d" * 64, source_id="cks1"))
     db_session.commit()
     db_session.add(_re("cks2", checksum="d" * 64, source_id="cks2"))
     with pytest.raises(IntegrityError, match="uq_raw_evidence_checksum"):
         db_session.commit()
+
+
+def test_raw_evidence_duplicate_checksum_allowed_after_0004(db_session):
+    """migration 0004 放宽唯一约束后，同 checksum 不同 source_id 的两行可共存。"""
+    db_session.add(_re("cks-a", checksum="d" * 64, source_id="cks-a"))
+    db_session.commit()
+    db_session.add(_re("cks-b", checksum="d" * 64, source_id="cks-b"))
+    db_session.commit()  # should NOT raise
 
 
 def test_raw_evidence_both_body_and_ref_raises(db_session, migrated_engine):

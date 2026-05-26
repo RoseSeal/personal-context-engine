@@ -33,5 +33,5 @@
   - Console Tasks：任务/提案决策、工作 session 派生事件、产物引用
 - **`conversation_kind` 路由规则**：`chat_product` 整段入库；`agent_tool` chunk 分类器输出三类（user_intent / ai_discussion / generated_artifact），第三类仅存引用。
 - **DID snapshot 策略**：metadata + excerpt（200–500 字）+ snapshot ref，三项必填。
-- **`TEXT_THRESHOLD` 最终值**：建议 64 KB，v0.2 采样后在本文档锁定（当前以 `PROTOCOLS.md §二` 建议值为准）。
+- **`TEXT_THRESHOLD` 最终值**：已锁定为 **64 KB**（UTF-8 bytes）。文本格式且 size ≤ 64 KB 时，主库保存 `raw_body`；否则保存 `raw_ref`。
 - **错误码**：按 `PROTOCOLS.md §二` 段位，重点覆盖 `409`（去重）、`413`（超限未走 reference）、`422`（`privacy_class=secret` 直写）。

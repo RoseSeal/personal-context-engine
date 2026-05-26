@@ -45,7 +45,7 @@ v0.2 继承的 v0.1 假设：
 6. Memory search API 可跨 `conversation_turn` / `gemini_activity` / `reading_signal` / `work_journal_event` 返回结果，响应统一为 `MemoryItemHit` 抽象。
 7. Timeline API 可按 source、time、project、`privacy_class` 查询事件，默认排序 `occurred_at NULLS LAST → captured_at` 兜底。
 8. `WRITE_CONTRACT v0` 文档与 local-only token 机制落地；写入端点幂等。
-9. `memory-api-contract.md` 取代 `console-api-contract.md`（后者归档）；Console Memory 页面可基于新契约工作。
+9. `memory-api-contract.md` 计划在 step-4 取代 `console-api-contract.md`（后者归档）；Console Memory 页面后续将基于新契约工作。
 
 ---
 
@@ -164,8 +164,9 @@ v0.2 继承的 v0.1 假设：
 ## 5. Sequencing Constraints
 
 - step-1 阻塞所有后续步骤：schema 与共享约定（时间字段、阈值、幂等 key、`raw_ref` 路径）未到位前，其他步骤无法独立产出可验证成果。
-- step-1 完成后，step-2 / step-3 / step-5 之间**无强依赖**，可并行推进。三者分别属于 importer（独立平台）与写入端点（独立数据流），不共享代码路径。
-- step-4 仅要求 step-2 或 step-3 中**至少一个**完成，以便基于真实 `MemoryItem` 数据起草契约与 API 测试；不强制等两者齐全。
+- step-2 与 step-3 / step-5 之间存在 **共享 writer 的隐藏依赖**：step-3 在 §4.1 中把 step-2 内联在 `app/cli/import_cmd.py` 的三层 upsert helper（`_write_activity_batch` 等）抽出到 `app/ingest/v02_writer.py::write_three_layers`，step-5 写端点直接复用该 writer。因此实际顺序为 step-2 → step-3 →（step-5 ∥ step-3 剩余 importer 工作 ∥ step-4 部分）。详见 Appendix A D-2。
+- step-3 内部：writer 抽出（Phase A）一经合入，ChatGPT 解析器（Phase C）、Claude 解析器（Phase D）、step-5 写端点可三路并行；它们仅依赖 writer 接口，互不共享代码。
+- step-4 仍只要求 step-2 或 step-3 中**至少一个**完成，以便基于真实 `MemoryItem` 数据起草契约与 API 测试；不强制等两者齐全。
 - step-6 必须等 step-2、step-3、step-4 全部完成：需要所有平台的 `MemoryItem` 存在，且 `memory-api-contract.md` 的 Topic 章节有处可追加。
 - 外部硬阻塞：测试数据依赖用户在 `data/imports/<platform>/` 下放置真实 Gemini Web Takeout、ChatGPT data export、Claude data export，对应步骤的真实导入验证需等这些样本到位。
 
@@ -195,4 +196,22 @@ v0.2 继承的 v0.1 假设：
 
 ### Entries
 
-_empty until the first deviation is recorded_
+#### D-1 放宽 `raw_evidence.checksum` 唯一约束
+
+- **Affected body item:** §4.3 "幂等 key 与重复导入"中 "`checksum` 唯一负责内容级去重" 表述；step-1 (`docs/v0.2/step-1.md` §4.1) `raw_evidence` 表的 `UNIQUE (checksum)` 约束。
+- **Triggered by:** step-2。
+- **Date:** 2026-05-21。
+- **Reason:** `better-approach`。
+- **Temporary handling:** step-2 附带 Alembic migration `0004_relax_raw_evidence_checksum_unique.py`，将 `uq_raw_evidence_checksum` 降级为非唯一索引 `ix_raw_evidence_checksum`。`RawEvidence` 唯一性退到 step-1 已有的两条 partial unique `uq_raw_evidence_system_id_cutoff` / `uq_raw_evidence_system_id_null_cutoff`。
+- **Canonical resolution:** v0.2 翻 `completed` 时，§4.3 改写为"`(source_system, source_id, evidence_cutoff_date)` 是 `RawEvidence` 的唯一性主轴；`checksum` 为内容查询索引，不承担去重"；step-1.md §4.1 同步删除 `UNIQUE (checksum)`，保留 `ix_raw_evidence_checksum`。
+- **Rationale:** 同 activity 跨次导出 HTML 字节几乎必然相同；保留 `UNIQUE (checksum)` 会让"按 `evidence_cutoff_date` 保留快照"无法实施——DoD §2 第 2 条与 §4.6 step-2 DoD #4 因此名存实亡。降级唯一性后，per-cutoff 快照在 schema 层成立。
+
+#### D-2 step-3 抽出共享三层 writer，step-2 / 3 / 5 实际为串行 + 局部并行
+
+- **Affected body item:** §5 "step-2 / step-3 / step-5 之间无强依赖，可并行推进" 表述；step-2 已落地的 `app/cli/import_cmd.py::_write_activity_batch` 等内联 helper。
+- **Triggered by:** step-3。
+- **Date:** 2026-05-22。
+- **Reason:** `better-approach`。
+- **Temporary handling:** step-3 §4.1 把 step-2 内联的三层 upsert helper 抽出到 `app/ingest/v02_writer.py::write_three_layers`，返回 `WriteResult`（含 ids + per-record created/updated 状态），供 ChatGPT / Claude importer 与 step-5 写端点共享。新串行：step-2 → step-3 Phase A（writer 抽出）→ step-3 Phase C/D ∥ step-5 ∥ step-4。
+- **Canonical resolution:** v0.2 翻 `completed` 时，§5 改写为新顺序；step-1.md 在历史中保留"writer 由 step-3 抽出"，避免事后改 step-1 范围。
+- **Rationale:** step-2 实现时无法预知 step-3 / step-5 会复用三层 upsert 模式；事实证明可重用率 ≥ 70%。继续让两个下游 step 复制粘贴会让 partial unique 处理、order-preserving dedup、status detection 出现多份分叉实现，长期维护成本远高于一次抽出。
