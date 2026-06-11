@@ -317,6 +317,7 @@ PCE backend 离线时 Console 的 Memory 段应展示 offline 状态而非报错
 
 - **v0.1 — 数据地基与最小可见**：让"导入 → 存储 → 查看 → 检索"的最短路径成立。技术栈选型在 v0.1 锁定（FastAPI + PostgreSQL，前端经 Console 消费）。
 - **v0.2 — 多源 Memory Core 基础**：引入 RawEvidence / SourceEvent / MemoryItem 最小结构；同时把三个 AI chat product 平台（Gemini Web、ChatGPT、Claude）的导入接入新 schema，并修正 Gemini Web 的 activity 粒度问题；接入 DID reading event 与 Console Tasks semantic work event；提供统一 source timeline 与跨源 memory search API。本版本一次性破坏 v0.1 console-api-contract，以 memory-api-contract 取代。
+- **MCP 服务面（版本无关，v0.2 step-4 契约冻结后即可启动）**：在 memory-api-contract 外包一层薄 MCP server 适配，让 Cowork / Claude Code 等任意 MCP 客户端检索与写入记忆，成为全量记忆的首个日常消费面。适配层不含业务逻辑、不持有权威数据，REST 契约保持唯一真源，适配层可随时删除而无损数据。
 - **v0.3 — Diary 与 LP Memory 接入**：让日记原文成为一等 source type，让 Lazy Pet episode / memory file summary 写入 PCE，建立 privacy_class 与使用权限。
 - **v0.4 — Mobile Bridge 个人记录接入**：接入 MB personal record / diary quick capture / expense 等授权 payload，并明确高敏数据隔离策略。
 - **v0.5+ — 派生画像与 Context Pack**：生成用户画像、项目画像、兴趣趋势，并为 LP / Console / agent 提供 context pack API。
