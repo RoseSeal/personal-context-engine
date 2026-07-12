@@ -111,7 +111,8 @@ def test_memory_item_columns_exist(migrated_engine):
 
 
 def test_downgrade_and_upgrade_are_idempotent():
-    _alembic(["downgrade", "-1"])
+    # 回退到 0002（v0.2 三表引入前）；migration 0004 之后 "-1" 只回退 checksum 索引
+    _alembic(["downgrade", "0002"])
     inspector = inspect(create_engine(os.environ["PCE_TEST_DATABASE_URL"]))
     tables = inspector.get_table_names()
     for name in ("raw_evidence", "source_event", "memory_item"):

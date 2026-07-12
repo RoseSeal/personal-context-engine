@@ -26,26 +26,38 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture()
-def guarded_session():
+def _schema():
+    """schema 生命周期独占一个无 guard 的 engine。
+
+    drop_all 必须等两个 session fixture 都关闭后才执行（fixture 依赖序保证）：
+    guarded_session 在 guard 拦截 commit 后事务未回滚仍持锁，若 session 未关闭
+    就 drop_all，DROP TABLE 会因 FK 连带锁被该事务永久阻塞。
+    """
     engine = create_engine(os.environ["PCE_TEST_DATABASE_URL"])
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    yield
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+@pytest.fixture()
+def guarded_session(_schema):
+    engine = create_engine(os.environ["PCE_TEST_DATABASE_URL"])
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     install_legacy_guard(factory)
     with factory() as session:
         yield session
-    Base.metadata.drop_all(engine)
+    engine.dispose()
 
 
 @pytest.fixture()
-def unguarded_session():
+def unguarded_session(_schema):
     engine = create_engine(os.environ["PCE_TEST_DATABASE_URL"])
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     with factory() as session:
         yield session
-    Base.metadata.drop_all(engine)
+    engine.dispose()
 
 
 def test_add_raw_archive_item_raises(guarded_session):
@@ -76,11 +88,13 @@ def test_add_conversation_raises(guarded_session, unguarded_session):
 
 
 def test_add_message_record_raises(guarded_session, unguarded_session):
+    # 分两次 commit：v0.1 模型无 relationship()，UOW 不保证按表级 FK 排序同批 INSERT
     unguarded_session.add(RawArchiveItem(
         id="raw-3", platform="gemini_web", source_type="test",
         imported_at="2026-01-01T00:00:00Z", checksum="ck3",
         payload={}, metadata_={},
     ))
+    unguarded_session.commit()
     unguarded_session.add(Conversation(
         id="conv-3", platform="gemini_web",
         source_conversation_id="src-3", raw_archive_id="raw-3",
@@ -143,7 +157,8 @@ def test_memory_item_write_is_allowed(guarded_session):
 
 def test_core_insert_raw_archive_raises(guarded_session):
     """Core DML (session.execute(insert(...))) も before_execute で拒否される。"""
-    stmt = pg_insert(RawArchiveItem).values(
+    # 用 __table__ 走纯 Core 路径（ORM entity 会进 bulk 路径，触及 guard 前先出错）
+    stmt = pg_insert(RawArchiveItem.__table__).values(
         id="raw-core", platform="gemini_web", source_type="test",
         imported_at="2026-01-01T00:00:00Z", checksum="ck-core",
         payload={}, metadata={},
@@ -156,11 +171,13 @@ def test_core_update_conversation_raises(guarded_session, unguarded_session):
     """Core UPDATE も before_execute で拒否される。"""
     from sqlalchemy import update
 
+    # 分两次 commit：同上，UOW 不保证按表级 FK 排序同批 INSERT
     unguarded_session.add(RawArchiveItem(
         id="raw-cu", platform="gemini_web", source_type="test",
         imported_at="2026-01-01T00:00:00Z", checksum="ck-cu",
         payload={}, metadata_={},
     ))
+    unguarded_session.commit()
     unguarded_session.add(Conversation(
         id="conv-cu", platform="gemini_web",
         source_conversation_id="src-cu", raw_archive_id="raw-cu",
