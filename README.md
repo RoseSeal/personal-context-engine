@@ -23,13 +23,13 @@ The project is built around a simple constraint: the lower layers must be stable
 - FastAPI backend with PostgreSQL via Alembic migrations.
 - Core tables: `RawArchiveItem`, `Conversation`, `MessageRecord`, `Topic`.
 - Read-only HTTP API: conversation list, conversation detail, keyword search, topic list, topic conversations.
-- Console-facing contract documented in `docs/console-api-contract.md`.
+- Console-facing contract archived at `docs/archived/console-api-contract.md` (superseded by `docs/memory-api-contract.md`).
 
 `v0.2` status (In Progress):
 
 - **Data Model Layer (Done)**: `RawEvidence` / `SourceEvent` / `MemoryItem` schema is implemented and active for new ingestion paths.
 - **Ingest Layer (Partial)**: Gemini Web Takeout importer is updated to the `v0.2` activity-granularity model (`pce-import`). ChatGPT and Claude importers are planned for `v0.2` step-3.
-- **Retrieval Layer (Pending)**: The API still serves `v0.1` schema via the old tables. Memory-centric API contract (`memory-api-contract.md`) is planned for `v0.2` step-4 to replace the `v0.1` contract.
+- **Retrieval Layer (Done, step-4)**: Read-only memory API (`GET /memory/timeline`, `/memory/search`, `/memory/items/{id}`) serves the `v0.2` schema under the frozen `docs/memory-api-contract.md`. Legacy `v0.1` endpoints remain read-only and deprecated.
 - **Migration**: `v0.1` data is preserved in legacy tables; `v0.2` requires re-importing raw data into the new schema.
 
 Out of scope until later versions: Mobile Bridge, Lazy Pet, diary, derived profiles, vector retrieval, direct chat, insight generation, agent_tool platforms (Claude Code / Codex / Gemini CLI). See `overview.md` and `docs/v0.2/OVERVIEW.md` for the full boundary.

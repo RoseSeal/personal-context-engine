@@ -293,7 +293,7 @@ PCE 不维护独立前端。Console 作为统一前端消费 PCE 的 HTTP API，
 PCE backend 的契约边界：
 
 - `v0.1`：提供 conversation list / detail / 关键词搜索的只读 REST API；topic 字段返回基础标签即可。
-- **v0.2 (Implementing)**：计划以 Memory 中心契约（`memory-api-contract.md`）取代 v0.1 的 `console-api-contract.md`。当前后端已实现 v0.2 存储 Schema 与 Ingest 路径，但读取 API 仍维持 v0.1 契约，直至 step-4 完成迁移。
+- **v0.2（step-4 已完成读取迁移）**：Memory 中心契约（`memory-api-contract.md`）已冻结并取代 v0.1 的 `console-api-contract.md`（后者归档于 `docs/archived/`）。`/memory` 三端点（timeline / search / item detail）基于 v0.2 三层 schema 提供只读服务；v0.1 端点保留只读、不再演进。
 - `v0.3+`：在 v0.2 契约上扩展 search 的语义模式、topic 路由结果、direct chat 写入与上下文注入接口。
 
 PCE backend 离线时 Console 的 Memory 段应展示 offline 状态而非报错。

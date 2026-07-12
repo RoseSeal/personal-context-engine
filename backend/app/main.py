@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.conversations import router as conversations_router
 from app.api.health import router as health_router
+from app.api.memory import router as memory_router
 from app.api.search import router as search_router
 from app.api.topics import router as topics_router
 
@@ -21,6 +22,7 @@ app.include_router(health_router)
 app.include_router(conversations_router)
 app.include_router(search_router)
 app.include_router(topics_router)
+app.include_router(memory_router)
 logger = logging.getLogger(__name__)
 
 

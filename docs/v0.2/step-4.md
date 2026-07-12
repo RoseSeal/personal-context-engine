@@ -2,8 +2,8 @@
 step: step-4
 title: memory-api-contract 与 Memory 视图 API
 version: v0.2
-status: planned
-last_updated: 2026-06-11
+status: completed
+last_updated: 2026-07-12
 derives_from: ./OVERVIEW.md#step-4--memory-api-contract-与-memory-视图-api
 ---
 
