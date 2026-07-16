@@ -58,7 +58,7 @@
 
 **`source_system`** 推荐值：`gemini_web` / `chatgpt` / `claude` / `did` / `console_tasks` / `pce`。
 
-**`privacy_class`**：`public` / `personal` / `sensitive` / `secret`，语义与分级规则引用 workspace `PROTOCOLS.md` §二，本契约不复制定义。严格度顺序为 `public < personal < sensitive < secret`。`secret` 档按协议不应进入主库；本契约的过滤参数防御性接受该值，但不为其设计专门行为。
+**`privacy_class`**：`public` / `personal` / `sensitive` / `secret`，语义与分级规则引用 workspace `docs/PROTOCOLS.md` §二，本契约不复制定义。严格度顺序为 `public < personal < sensitive < secret`。`secret` 档按协议不应进入主库；本契约的过滤参数防御性接受该值，但不为其设计专门行为。
 
 ### 3.3 时间字段分工
 

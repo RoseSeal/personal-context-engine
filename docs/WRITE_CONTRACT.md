@@ -2,10 +2,10 @@
 
 > 协议版本：未起草（骨架占位）
 >
-> 本协议遵循 `PROTOCOLS.md §二（公共语义）` 和 `§三（版本演进规则）`，使用以下公共类型：
+> 本协议遵循 workspace `docs/PROTOCOLS.md` §二（公共语义）和 §三（版本演进规则），使用以下公共类型：
 > `privacy_class` / `consent_scope` / `raw_format` / `is_reference_only` / `checksum` / `conversation_kind` / `TEXT_THRESHOLD`
 >
-> 字段语义、枚举值域、`TEXT_THRESHOLD` 规则以 `PROTOCOLS.md §二` 为准，本文档不复述。
+> 字段语义、枚举值域、`TEXT_THRESHOLD` 规则以 workspace `docs/PROTOCOLS.md` §二 为准，本文档不复述。
 
 ## 定位
 
@@ -18,11 +18,11 @@
 
 文本格式且 size ≤ `TEXT_THRESHOLD` → 直接存体（`is_reference_only = false`）。
 超限或非文本 → reference 路径（`is_reference_only = true`，`raw_ref` 指向对象存储）。
-完整规则见 `PROTOCOLS.md §二` 引用优先三件套。
+完整规则见 workspace `docs/PROTOCOLS.md` §二 引用优先三件套。
 
 ## 待起草内容
 
-起草时（PCE v0.1 就绪后）补充以下各节，公共字段引用 `PROTOCOLS.md §二` 不复述：
+起草时（PCE v0.1 就绪后）补充以下各节，公共字段引用 workspace `docs/PROTOCOLS.md` §二 不复述：
 
 - **写入端点**：路径、方法、认证方式。
 - **RawEvidence schema**：`body` / `ref` / `metadata` 完整字段（参见 `personal-context-engine/` 内部模型定义）。
@@ -34,4 +34,4 @@
 - **`conversation_kind` 路由规则**：`chat_product` 整段入库；`agent_tool` chunk 分类器输出三类（user_intent / ai_discussion / generated_artifact），第三类仅存引用。
 - **DID snapshot 策略**：metadata + excerpt（200–500 字）+ snapshot ref，三项必填。
 - **`TEXT_THRESHOLD` 最终值**：已锁定为 **64 KB**（UTF-8 bytes）。文本格式且 size ≤ 64 KB 时，主库保存 `raw_body`；否则保存 `raw_ref`。
-- **错误码**：按 `PROTOCOLS.md §二` 段位，重点覆盖 `409`（去重）、`413`（超限未走 reference）、`422`（`privacy_class=secret` 直写）。
+- **错误码**：按 workspace `docs/PROTOCOLS.md` §二 段位，重点覆盖 `409`（去重）、`413`（超限未走 reference）、`422`（`privacy_class=secret` 直写）。

@@ -21,7 +21,7 @@ Personal Context Engine（以下简称 PCE）是一个面向个人的 **personal
 
 PCE 是 my-projects workspace 中的核心能力项目，但**不是其他项目的父目录**。其他项目通过文档化契约与 PCE 集成，不进入 PCE 子目录，也不依赖 PCE 之外的其他项目。
 
-按 `../INTEGRATION_MAP.md` 的归属划分：
+按 `../docs/INTEGRATION_MAP.md` 的归属划分：
 
 - **PCE 自有职责**：长期语义记忆、raw evidence vault、对话归档、标准化语义记录、检索、专题页、时间线、用户与项目画像、context pack。
 - **PCE 不承担**：任务执行与 task state machine（→ Console Tasks）、信息抓取与 digest 生成（→ DID）、手机端采集与传输（→ Mobile Bridge）、小说创作工作流（→ ANHS）、companion-agent 控制环（→ Lazy Pet）。
