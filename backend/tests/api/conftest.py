@@ -22,6 +22,25 @@ db_required = pytest.mark.skipif(
     reason="PCE_TEST_DATABASE_URL is required for PostgreSQL integration tests",
 )
 
+TEST_WRITE_TOKEN = "test-write-token"
+
+
+@pytest.fixture()
+def write_token(monkeypatch) -> str:
+    """启用写入端点并返回测试 token。"""
+    from pydantic import SecretStr
+
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "write_token", SecretStr(TEST_WRITE_TOKEN))
+    monkeypatch.setattr(settings, "write_endpoints_enabled", True)
+    return TEST_WRITE_TOKEN
+
+
+@pytest.fixture()
+def auth_headers(write_token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {write_token}"}
+
 
 @pytest.fixture()
 def db_session() -> Generator[Session, None, None]:

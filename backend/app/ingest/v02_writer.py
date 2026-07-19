@@ -9,7 +9,7 @@ _append_unique_preserve_order 完成——保持既有顺序、末尾追加新�
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Iterable, Literal
 from uuid import uuid4
@@ -65,6 +65,10 @@ class MemoryItemSpec:
     occurred_at: datetime | None
     evidence_cutoff_date: datetime | None
     metadata: dict[str, Any]
+    # step-5 写入端点的客户端 hint；仅首次 insert 落值，upsert 更新路径不覆盖
+    # 既有标注（实际 topic 标注由 step-6 pce-tag 负责）。
+    topic_ids: list[str] = field(default_factory=list)
+    project_ids: list[str] = field(default_factory=list)
 
 
 RawEvidenceStatus = Literal["created", "reused_same_cutoff"]
@@ -313,8 +317,8 @@ def write_three_layers(
             title=memory.title,
             content=memory.content,
             summary=memory.summary,
-            topic_ids=[],
-            project_ids=[],
+            topic_ids=list(memory.topic_ids),
+            project_ids=list(memory.project_ids),
             importance=memory.importance,
             privacy_class=memory.privacy_class,
             evidence_cutoff_date=merged_cutoff,
