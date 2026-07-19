@@ -34,6 +34,40 @@ class ParseResult:
 
 
 @dataclass(frozen=True)
+class ParsedTurn:
+    """v0.2 单条 conversation turn（ChatGPT / Claude importer 中间体）。
+
+    source_id 跨 ParsedConversationV2 全局唯一（平台 message id 派生）。
+    role 严格 "user" | "assistant"；其他角色在解析层跳过。
+    """
+
+    source_id: str
+    occurred_at: datetime | None
+    role: str
+    content: str
+    metadata: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ParsedConversationV2:
+    """v0.2 conversation 粒度中间体；由 MemoryItem 聚合多轮。
+
+    raw_payload 是该 conversation 在导出 JSON 中对应 dict 的
+    json.dumps(..., ensure_ascii=False, sort_keys=True) UTF-8 bytes，
+    保证跨次导出 checksum 稳定（step-3 §8）。
+    """
+
+    source_id: str
+    title: str | None
+    started_at: datetime | None
+    updated_at: datetime | None
+    turns: list[ParsedTurn]
+    raw_payload: bytes
+    raw_format: str
+    metadata: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class ParsedActivity:
     """v0.2 单条 Gemini Web Takeout activity，对应一条 user prompt + 可选 assistant 响应。
 

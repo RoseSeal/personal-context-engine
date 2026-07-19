@@ -207,6 +207,130 @@ class TestIngest:
 # TestCli — §6.6
 # ---------------------------------------------------------------------------
 
+def _make_chatgpt_zip(tmp_path, name="chatgpt-export.zip", extra_members=()):
+    import json
+    conv = {
+        "title": "t",
+        "create_time": 1700000000.0,
+        "update_time": 1700000100.0,
+        "conversation_id": "conv-cli",
+        "current_node": "m1",
+        "mapping": {
+            "root": {"id": "root", "message": None, "parent": None, "children": ["m1"]},
+            "m1": {
+                "id": "m1",
+                "message": {
+                    "id": "m1",
+                    "author": {"role": "user"},
+                    "create_time": 1700000010.0,
+                    "content": {"content_type": "text", "parts": ["hi"]},
+                },
+                "parent": "root",
+                "children": [],
+            },
+        },
+    }
+    zip_path = tmp_path / name
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("conversations.json", json.dumps([conv]))
+        zf.writestr("user.json", "{}")
+        for member in extra_members:
+            zf.writestr(member, "{}")
+    return zip_path
+
+
+def _make_claude_zip(tmp_path, name="claude-export.zip"):
+    import json
+    conv = {
+        "uuid": "conv-cli",
+        "name": "n",
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "updated_at": "2026-01-01T00:00:00+00:00",
+        "chat_messages": [
+            {
+                "uuid": "m1",
+                "text": "hi",
+                "sender": "human",
+                "created_at": "2026-01-01T00:00:00+00:00",
+            }
+        ],
+    }
+    zip_path = tmp_path / name
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("conversations.json", json.dumps([conv]))
+        zf.writestr("users.json", "[]")
+    return zip_path
+
+
+class TestSubcommands:
+    """§6.6 CLI 子命令与平台推断。"""
+
+    def test_chatgpt_subcommand_dry_run_no_write(self, session, tmp_path):
+        from app.cli.import_cmd import main
+        zip_path = _make_chatgpt_zip(tmp_path)
+        exit_code = main([
+            "chatgpt", "--file", str(zip_path), "--dry-run",
+            "--db-url", os.environ["PCE_TEST_DATABASE_URL"],
+            "--export-date", "2026-07-01",
+        ])
+        assert exit_code == 0
+        from sqlalchemy import func as sa_func
+        assert session.scalar(sa_func.count(RawEvidence.id)) == 0
+
+    def test_claude_subcommand_writes(self, session, tmp_path):
+        from app.cli.import_cmd import main
+        zip_path = _make_claude_zip(tmp_path)
+        exit_code = main([
+            "claude", "--file", str(zip_path),
+            "--db-url", os.environ["PCE_TEST_DATABASE_URL"],
+            "--export-date", "2026-07-01",
+        ])
+        assert exit_code == 0
+        re = session.scalars(select(RawEvidence)).one()
+        assert re.source_system == "claude"
+
+    def test_no_subcommand_infers_chatgpt(self, session, tmp_path):
+        from app.cli.import_cmd import main
+        zip_path = _make_chatgpt_zip(tmp_path)
+        exit_code = main([
+            "--file", str(zip_path),
+            "--db-url", os.environ["PCE_TEST_DATABASE_URL"],
+            "--export-date", "2026-07-01",
+        ])
+        assert exit_code == 0
+        re = session.scalars(select(RawEvidence)).one()
+        assert re.source_system == "chatgpt"
+
+    def test_ambiguous_zip_returns_nonzero(self, tmp_path, capsys):
+        from app.cli.import_cmd import main
+        # 同时含 user.json 与 users.json → 歧义
+        zip_path = _make_chatgpt_zip(tmp_path, extra_members=("users.json",))
+        exit_code = main([
+            "--file", str(zip_path),
+            "--db-url", os.environ["PCE_TEST_DATABASE_URL"],
+        ])
+        assert exit_code != 0
+        assert "subcommand" in capsys.readouterr().out
+
+    def test_no_subcommand_no_file_returns_nonzero(self, capsys):
+        from app.cli.import_cmd import main
+        exit_code = main(["--db-url", os.environ["PCE_TEST_DATABASE_URL"]])
+        assert exit_code != 0
+
+    def test_default_scan_dir_per_platform(self, session, tmp_path, monkeypatch):
+        import app.cli.import_cmd as cmd
+        scan_dir = tmp_path / "imports" / "chatgpt"
+        scan_dir.mkdir(parents=True)
+        _make_chatgpt_zip(scan_dir)
+        monkeypatch.setitem(cmd._PLATFORM_IMPORT_DIRS, "chatgpt", scan_dir)
+        exit_code = cmd.main([
+            "chatgpt", "--dry-run",
+            "--db-url", os.environ["PCE_TEST_DATABASE_URL"],
+            "--export-date", "2026-07-01",
+        ])
+        assert exit_code == 0
+
+
 class TestCli:
     def test_dry_run_flag_no_db_write(self, tmp_path):
         from app.cli.import_cmd import main
