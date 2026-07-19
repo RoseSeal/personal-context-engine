@@ -11,21 +11,22 @@ import sys
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
-from uuid import uuid4
 
-import sqlalchemy as sa
-from sqlalchemy import create_engine, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.db.legacy_guard import install_legacy_guard
 from app.ingest.base import ParseError
 from app.ingest.gemini_web import GeminiWebParser, GeminiWebParseResult
-from app.models.memory_item import MemoryItem
-from app.models.raw_evidence import RawEvidence
-from app.models.source_event import SourceEvent
-from app.storage.raw_ref import write_raw
+from app.ingest.v02_writer import (
+    MemoryItemSpec,
+    RawEvidenceSpec,
+    SourceEventSpec,
+    WriteCounters,
+    build_summary,
+    write_three_layers,
+)
 
 # 仓库根目录的默认 Gemini Web 导入目录
 _DEFAULT_IMPORT_DIR = Path(__file__).resolve().parents[3] / "data" / "imports" / "gemini_web"
@@ -114,192 +115,83 @@ def _write_activity_batch(
     parse_result: GeminiWebParseResult,
     account_label: str | None,
 ) -> tuple[int, int, int, int]:
-    """将一批 ParsedActivity 写入三层表，单次 commit 。返回 (re_created, re_skipped, se_upserted, mi_upserted)。"""
-    re_created = 0
-    re_skipped = 0
-    se_upserted = 0
-    mi_upserted = 0
-
+    """将一批 ParsedActivity 经共享 writer 写入三层表，单次 commit。返回 (re_created, re_skipped, se_upserted, mi_upserted)。"""
+    results = []
     try:
         for activity in activities:
-            blob = write_raw(
-                source_system="gemini_web",
-                payload=activity.raw_html_fragment,
-                raw_format="html",
-                extension="html",
-                root=None,
-            )
-
-            # 1. 检查 RawEvidence 是否已存在（同 cutoff 窗口）
-            existing_re_id = _find_existing_raw_evidence(
-                session,
-                source_id=activity.source_id,
-                export_cutoff=parse_result.export_cutoff,
-            )
-
-            if existing_re_id is not None:
-                re_id = existing_re_id
-                re_skipped += 1
-            else:
-                re_id = str(uuid4())
-                re_meta = _build_re_metadata(parse_result, account_label)
-                session.execute(
-                    pg_insert(RawEvidence).values(
-                        id=re_id,
-                        source_type="ai_conversation",
-                        source_system="gemini_web",
-                        source_id=activity.source_id,
-                        conversation_kind="chat_product",
-                        occurred_at=activity.occurred_at,
-                        evidence_cutoff_date=parse_result.export_cutoff,
-                        raw_format=blob.raw_format,
-                        is_reference_only=blob.is_reference_only,
-                        raw_body=blob.raw_body,
-                        raw_ref=blob.raw_ref,
-                        size_bytes=blob.size_bytes,
-                        checksum=blob.checksum,
-                        schema_version="v0.2",
-                        privacy_class="personal",
-                        consent_scope=None,
-                        metadata_=re_meta,
-                    )
-                )
-                re_created += 1
-
-            # 2. SourceEvent upsert（RETURNING id 得到实际行 id）
-            se_new_id = str(uuid4())
-            summary = _build_summary(activity.user_content, activity.assistant_content)
+            summary = build_summary(activity.user_content, activity.assistant_content)
             refs = [{"type": "attachment", "href": h} for h in activity.attachments]
             se_meta: dict = {
                 "generated_image_count": activity.generated_image_count,
                 "attached_file_count": activity.attached_file_count,
             }
-            if account_label:
-                se_meta["account_label"] = account_label
-
-            actual_se_id = session.execute(
-                pg_insert(SourceEvent)
-                .values(
-                    id=se_new_id,
-                    raw_evidence_ids=[re_id],
-                    kind="gemini_activity",
-                    source_system="gemini_web",
-                    source_id=activity.source_id,
-                    actor=account_label,
-                    project=None,
-                    topic_ids=[],
-                    occurred_at=activity.occurred_at,
-                    summary=summary,
-                    entities=[],
-                    refs=refs,
-                    metadata_=se_meta,
-                )
-                .on_conflict_do_update(
-                    index_elements=["source_system", "source_id"],
-                    set_={
-                        "raw_evidence_ids": sa.text(
-                            "array(SELECT DISTINCT unnest("
-                            "source_event.raw_evidence_ids || EXCLUDED.raw_evidence_ids))"
-                        ),
-                        "occurred_at": activity.occurred_at,
-                        "captured_at": sa.text("now()"),
-                        "summary": summary,
-                        "refs": refs,
-                        "metadata": se_meta,   # DB column name, not Python attr
-                        "actor": account_label,
-                    },
-                )
-                .returning(SourceEvent.id)
-            ).scalar_one()
-            se_upserted += 1
-
-            # 3. MemoryItem upsert
-            title = _extract_title(activity.user_content)
-            content = (
-                f"### user\n{activity.user_content}\n\n"
-                f"### assistant\n{activity.assistant_content or ''}"
-            )
             mi_meta: dict = {
                 "generated_image_count": activity.generated_image_count,
                 "attachments": activity.attachments,
             }
             if account_label:
+                se_meta["account_label"] = account_label
                 mi_meta["account_label"] = account_label
 
-            session.execute(
-                pg_insert(MemoryItem)
-                .values(
-                    id=str(uuid4()),
-                    raw_evidence_ids=[re_id],
-                    source_event_ids=[actual_se_id],
-                    memory_type="conversation",
+            result = write_three_layers(
+                session,
+                raw=RawEvidenceSpec(
+                    source_type="ai_conversation",
                     source_system="gemini_web",
                     source_id=activity.source_id,
-                    title=title,
-                    content=content,
+                    conversation_kind="chat_product",
+                    occurred_at=activity.occurred_at,
+                    evidence_cutoff_date=parse_result.export_cutoff,
+                    payload=activity.raw_html_fragment,
+                    raw_format="html",
+                    extension="html",
+                    privacy_class="personal",
+                    consent_scope=None,
+                    metadata=_build_re_metadata(parse_result, account_label),
+                ),
+                events=[
+                    SourceEventSpec(
+                        source_id=activity.source_id,
+                        kind="gemini_activity",
+                        occurred_at=activity.occurred_at,
+                        actor=account_label,
+                        project=None,
+                        summary=summary,
+                        entities=[],
+                        refs=refs,
+                        metadata=se_meta,
+                    )
+                ],
+                memory=MemoryItemSpec(
+                    source_id=activity.source_id,
+                    memory_type="conversation",
+                    title=_extract_title(activity.user_content),
+                    content=(
+                        f"### user\n{activity.user_content}\n\n"
+                        f"### assistant\n{activity.assistant_content or ''}"
+                    ),
                     summary=summary,
-                    topic_ids=[],
-                    project_ids=[],
                     importance=None,
                     privacy_class="personal",
-                    evidence_cutoff_date=parse_result.export_cutoff,
                     occurred_at=activity.occurred_at,
-                    metadata_=mi_meta,
-                )
-                .on_conflict_do_update(
-                    index_elements=["source_system", "source_id"],
-                    set_={
-                        "raw_evidence_ids": sa.text(
-                            "array(SELECT DISTINCT unnest("
-                            "memory_item.raw_evidence_ids || EXCLUDED.raw_evidence_ids))"
-                        ),
-                        "source_event_ids": sa.text(
-                            "array(SELECT DISTINCT unnest("
-                            "memory_item.source_event_ids || EXCLUDED.source_event_ids))"
-                        ),
-                        "evidence_cutoff_date": sa.text(
-                            "GREATEST(memory_item.evidence_cutoff_date, "
-                            "EXCLUDED.evidence_cutoff_date)"
-                        ),
-                        "updated_at": sa.text("now()"),
-                        "title": title,
-                        "content": content,
-                        "summary": summary,
-                        "occurred_at": activity.occurred_at,
-                        "metadata": mi_meta,   # DB column name, not Python attr
-                    },
-                )
+                    evidence_cutoff_date=parse_result.export_cutoff,
+                    metadata=mi_meta,
+                ),
             )
-            mi_upserted += 1
+            results.append(result)
 
         session.commit()
     except Exception:
         session.rollback()
         raise
 
-    return re_created, re_skipped, se_upserted, mi_upserted
-
-
-def _find_existing_raw_evidence(
-    session,
-    *,
-    source_id: str,
-    export_cutoff: datetime | None,
-) -> str | None:
-    """按 (gemini_web, source_id, cutoff) 查 RawEvidence；返回已有行 id 或 None。"""
-    if export_cutoff is None:
-        condition = (
-            (RawEvidence.source_system == "gemini_web")
-            & (RawEvidence.source_id == source_id)
-            & RawEvidence.evidence_cutoff_date.is_(None)
-        )
-    else:
-        condition = (
-            (RawEvidence.source_system == "gemini_web")
-            & (RawEvidence.source_id == source_id)
-            & (RawEvidence.evidence_cutoff_date == export_cutoff)
-        )
-    return session.scalar(select(RawEvidence.id).where(condition))
+    counters = WriteCounters.aggregate(results)
+    return (
+        counters.re_created,
+        counters.re_skipped_same_cutoff,
+        counters.se_created + counters.se_updated,
+        counters.mi_created + counters.mi_updated,
+    )
 
 
 def _build_re_metadata(
@@ -319,15 +211,6 @@ def _build_re_metadata(
     if parse_result.cutoff_meta:
         meta.update(parse_result.cutoff_meta)
     return meta
-
-
-def _build_summary(user_content: str, assistant_content: str | None) -> str:
-    """§4.6 summary 截断逻辑。"""
-    user_head = user_content[:200]
-    assistant_head = (assistant_content or "")[:200]
-    if not assistant_head:
-        return user_head
-    return f"{user_head}\n→\n{assistant_head}"
 
 
 def _extract_title(user_content: str) -> str | None:

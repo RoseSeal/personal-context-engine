@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from app.ingest.base import ParsedActivity, ParseError
+from app.ingest.zip_utils import list_export_members, open_export_member
 
 # ---------------------------------------------------------------------------
 # Preferred member paths inside Takeout archives
@@ -186,15 +187,11 @@ class GeminiWebParser:
         return None, str(target.relative_to(path)), "json"
 
     def _load_export_from_zip(self, path: Path) -> tuple[Any, str, str]:
-        try:
-            with zipfile.ZipFile(path) as archive:
-                member_name = self._select_zip_member(archive.namelist())
-                with archive.open(member_name) as file:
-                    if member_name.lower().endswith(".html"):
-                        return file.read().decode("utf-8"), member_name, "html"
-                    return None, member_name, "json"
-        except zipfile.BadZipFile as exc:
-            raise ParseError(f"invalid ZIP file: {path}") from exc
+        member_name = self._select_zip_member(list_export_members(path, ""))
+        if not member_name.lower().endswith(".html"):
+            return None, member_name, "json"
+        payload, member_name = open_export_member(path, (member_name,))
+        return payload.decode("utf-8"), member_name, "html"
 
     def _load_text_file(self, path: Path) -> str:
         return path.read_text(encoding="utf-8")
