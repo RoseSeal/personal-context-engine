@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: pce
     ports:
-      - "5432:5432"
+      # 5432 被 workspace 内 map-system 的 my_postgis 长期占用,PCE 侧移 5434(2026-07-20)
+      - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
