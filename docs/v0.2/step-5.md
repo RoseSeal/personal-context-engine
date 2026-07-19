@@ -2,12 +2,15 @@
 step: step-5
 title: WRITE_CONTRACT v0 与本地写入端点
 version: v0.2
-status: planned
-last_updated: 2026-05-21
+status: completed
+last_updated: 2026-07-19
 derives_from: ./OVERVIEW.md#step-5--write_contract-v0-与本地写入端点
 ---
 
-> 执行状态：planned
+> 执行状态：completed（2026-07-19）。Phase A–E 全部落地：`WRITE_CONTRACT.md` v0 正式契约、
+> `/write/reading_signal` / `/write/work_journal_event` / `/write/_health` 三端点、
+> local-only token 机制、413 body 上限、`healthz.write_enabled`。
+> 全量 212 passed / 11 skipped + 真实服务 curl smoke（创建 / 幂等重放 / 401 / 422）。
 
 # step-5 — `WRITE_CONTRACT v0` 与本地写入端点
 
@@ -378,4 +381,10 @@ Phase A 是其余 phase 前置；C / D 完成后再起草文档（避免文档�
 
 ## 12. Deviations
 
-无。本步骤完全在 OVERVIEW 当前正文 + step-1 schema + step-3 共享 writer 范围内；如发现冲突，按 `Active Deviations` 流程追加。
+实现期偏差（2026-07-19，均已在 `WRITE_CONTRACT.md` 中如实文档化，不影响 DoD）：
+
+1. **§4.2 的 `400` 不可实现**：FastAPI ≥ 0.100 将 malformed JSON 归入 `RequestValidationError` → `422`（`json_invalid`），而 §4.2 同时约束"不引入自定义 handler"，两者冲突。取 `422`，契约 §8 声明"本契约不使用 400"。§6.2 测试计划已预留该弹性（"测试断言状态码即可"）。
+2. **§8 的 ai_conversation 专用 detail 未实现**：`source_system` 传 `gemini_web` / `chatgpt` / `claude` 由 Pydantic `Literal` 校验以 `422`（`literal_error`，`loc` 含 `source_system`）拦截，防线等价但 detail 文案为 Pydantic 默认而非 §8 指定文案。
+3. **auth loopback 白名单含 `"testclient"`**：starlette TestClient 默认 client host；生产流量语义不变（真实请求不会携带该 host 值）。
+4. **`MemoryItemSpec` 扩展 `topic_ids` / `project_ids` 可选字段**（默认空）：兑现 §8"客户端 hint 写入字段"；仅首次 insert 落库，upsert 更新路径不覆盖既有标注（保护未来 step-6 的 `pce-tag` 产出）。gemini importer 不传值，行为不变。
+5. **kill switch 的 503 detail** 为 `"write endpoints disabled"`，与 token 未配置的文案（§4.1 指定）区分；plan 未规定该分支文案。
