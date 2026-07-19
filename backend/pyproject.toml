@@ -18,12 +18,18 @@ dependencies = [
 [project.scripts]
 pce-import = "app.cli.import_cmd:main"
 pce-tag = "app.cli.tag_cmd:main"
+pce-mcp = "app.mcp.server:main"
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
     "httpx>=0.27.0",
     "pytest-asyncio>=0.23.0",
+]
+# MCP server 适配层(docs/mcp-adapter.md);默认安装不引入,可随时整组移除
+mcp = [
+    "mcp>=1.0.0",
+    "httpx>=0.27.0",
 ]
 
 [tool.hatch.build.targets.wheel]
