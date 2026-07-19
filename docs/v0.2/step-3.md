@@ -3,11 +3,16 @@ step: step-3
 title: ChatGPT 与 Claude 导入接入
 version: v0.2
 status: active
-last_updated: 2026-05-21
+last_updated: 2026-07-19
 derives_from: ./OVERVIEW.md#step-3--chatgpt-与-claude-导入接入
 ---
 
-> 执行状态：in progress (implementation ongoing)
+> 执行状态：Phase A–E completed（2026-07-19，全量 175 passed / 11 skipped）；Phase F（真实导出验证）待用户在 `data/imports/chatgpt/` 与 `data/imports/claude/` 放入真实导出文件后执行。
+>
+> 实现偏差记录（均在契约允许范围内）：
+> - `ChatgptParser.parse` / `ClaudeParser.parse` 增加 keyword-only `export_date_override: date | None = None`（§4.5 cli_override 需要，与 `GeminiWebParser.parse` 形态一致）。
+> - §6.4 计划的二进制 fixture zip 改为测试内 `tmp_path` 动态构造（等价覆盖，避免二进制 fixture 入库不可审查）。
+> - `_build_re_metadata`（gemini 平台专属 metadata 构造）保留在 `import_cmd.py`，未迁入 writer（§4.1 允许"删除或迁移"，其无跨平台复用价值）。
 
 # step-3 — ChatGPT 与 Claude 导入接入
 
