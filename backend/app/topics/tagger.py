@@ -5,6 +5,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.conversation import Conversation
+from app.models.memory_item import MemoryItem
 from app.models.message_record import MessageRecord
 from app.models.topic import Topic
 from app.topics.config import TOPIC_DEFINITIONS, TopicDefinition
@@ -53,6 +54,53 @@ def upsert_topics(db: Session, topics: list[TopicDefinition] | None = None) -> i
         db.rollback()
         raise
     return len(definitions)
+
+
+def tag_memory_items(db: Session, dry_run: bool = False) -> TaggingResult:
+    """v0.2 step-6：对全部 MemoryItem 重算 topic_ids，全量覆盖写入。
+
+    pce-tag 是 topic_ids 的权威写入方；step-5 写入端点的客户端 hint
+    仅在条目从未被本函数处理时可见。重跑幂等。
+    """
+    try:
+        topic_definitions = _topic_definitions_for_tagging(db, dry_run)
+        rows = db.execute(
+            select(
+                MemoryItem.id,
+                MemoryItem.title,
+                MemoryItem.content,
+                MemoryItem.summary,
+            )
+        ).all()
+
+        tagged = 0
+        untagged = 0
+        for row in rows:
+            full_text = " ".join(
+                part for part in (row.title, row.content, row.summary) if part
+            )
+            matched_ids = match_topic_ids(full_text, topic_definitions)
+            if matched_ids:
+                tagged += 1
+            else:
+                untagged += 1
+
+            if dry_run:
+                continue
+
+            db.execute(
+                update(MemoryItem)
+                .where(MemoryItem.id == row.id)
+                .values(topic_ids=matched_ids)
+            )
+
+        if not dry_run:
+            db.commit()
+
+        return TaggingResult(total=len(rows), tagged=tagged, untagged=untagged)
+    except Exception:
+        db.rollback()
+        raise
 
 
 def tag_conversations(db: Session, dry_run: bool = False) -> TaggingResult:

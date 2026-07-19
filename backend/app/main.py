@@ -10,6 +10,7 @@ from app.api.auth import write_endpoints_enabled
 from app.api.conversations import router as conversations_router
 from app.api.health import router as health_router
 from app.api.memory import router as memory_router
+from app.api.memory_topics import router as memory_topics_router
 from app.api.search import router as search_router
 from app.api.topics import router as topics_router
 from app.api.write import health_router as write_health_router
@@ -43,6 +44,7 @@ app.include_router(conversations_router)
 app.include_router(search_router)
 app.include_router(topics_router)
 app.include_router(memory_router)
+app.include_router(memory_topics_router)
 app.include_router(write_router)
 app.include_router(write_health_router)
 

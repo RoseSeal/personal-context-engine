@@ -8,11 +8,11 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.db.legacy_guard import install_legacy_guard
-from app.topics.tagger import tag_conversations, upsert_topics
+from app.topics.tagger import tag_memory_items, upsert_topics
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Tag imported conversations with v0.1 topics.")
+    parser = argparse.ArgumentParser(description="Tag memory items with rule-based topics (v0.2).")
     parser.add_argument("--db-url", help="Override DATABASE_URL")
     parser.add_argument("--dry-run", action="store_true", help="Calculate topic matches without writing")
     args = parser.parse_args(argv)
@@ -28,12 +28,12 @@ def main(argv: list[str] | None = None) -> int:
             topic_count = upsert_topics(session)
             print(f"Seeding topics: {topic_count} topics upserted.")
 
-        print("Tagging conversations...")
-        result = tag_conversations(session, dry_run=args.dry_run)
+        print("Tagging memory items...")
+        result = tag_memory_items(session, dry_run=args.dry_run)
 
     print(
         "Done. "
-        f"{result.total} conversations processed: "
+        f"{result.total} memory items processed: "
         f"{result.tagged} tagged, {result.untagged} untagged."
     )
     return 0

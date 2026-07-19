@@ -294,7 +294,46 @@ id 不存在时返回 HTTP 404：
 
 ## 9. Topic Views
 
-占位章节：Topic 相关端点在 v0.2 step-6 迁移至本契约后追加。在此之前，topic 视图仍由 v0.1 `/topics` 端点（deprecated，§10）提供。
+自 v0.2 step-6 起生效。Topic 定义为规则式（代码内 `TOPIC_DEFINITIONS` 经 `pce-tag` upsert 进 `topics` 表）；`MemoryItem.topic_ids` 由 `pce-tag` 全量重算写入（权威写入方），写入端点携带的 hint 会被覆盖。
+
+### 9.1 `GET /memory/topics`
+
+全部 topic 及其记忆条目数。
+
+| JSON path | 类型 | nullable | 说明 |
+|---|---|---|---|
+| `topics` | array | no | — |
+| `topics[].id` | string | no | topic 标识 |
+| `topics[].name` | string | no | 显示名 |
+| `topics[].description` | string | yes | 描述 |
+| `topics[].memory_item_count` | integer | no | 按 `MemoryItem.topic_ids` 统计；未标注 topic 计 0 |
+
+排序：`memory_item_count DESC → name ASC`。无 topic 时返回空数组（HTTP 200）。
+
+### 9.2 `GET /memory/topics/{topic_id}/items`
+
+该 topic 下的 MemoryItem 列表。
+
+Query 参数：`limit`（默认 `20`，`1..100`）、`offset`（默认 `0`，`>= 0`）。
+
+| JSON path | 类型 | nullable | 说明 |
+|---|---|---|---|
+| `items` | array | no | `TopicMemoryItemHit` 列表 |
+| `items[].memory_item_id` | string | no | 跳转标识：`GET /memory/items/{id}` |
+| `items[].memory_type` | string | no | §3.2 推荐值 |
+| `items[].title` | string | yes | 标题 |
+| `items[].snippet` | string | yes | `summary` 前 200 字符；`summary` 为 `null` 时为 `null`（不从 content 合成） |
+| `items[].occurred_at` | string | yes | 真实发生时间 |
+| `items[].source_system` | string | no | 来源系统 |
+| `items[].source_id` | string | no | MemoryItem 层来源对账标识 |
+| `items[].privacy_class` | string | no | MemoryItem 自身档位 |
+| `total` / `limit` / `offset` | integer | no | 与 §5 语义一致 |
+
+`TopicMemoryItemHit` 与 §5 的 `MemoryItemHit` 同源异形：**无 `match_type`**（无命中词语义），`snippet` 语义也不同（summary 截断而非命中上下文）。
+
+排序：`occurred_at DESC NULLS LAST → updated_at DESC → id ASC`（与 §5 一致，分页稳定）。
+
+错误状态：topic 不存在 → HTTP 404，`{ "detail": "Topic not found" }`；无条目 → HTTP 200 空数组 + `total: 0`。
 
 ## 10. Deprecated：v0.1 端点
 
@@ -304,7 +343,7 @@ id 不存在时返回 HTTP 404：
 |---|---|
 | `GET /conversations`、`GET /conversations/{id}` | `GET /memory/timeline` + `GET /memory/items/{id}` |
 | `GET /search` | `GET /memory/search` |
-| `GET /topics`、`GET /topics/{id}/conversations` | step-6 迁移后的 Topic 端点（§9） |
+| `GET /topics`、`GET /topics/{id}/conversations` | `GET /memory/topics` + `GET /memory/topics/{id}/items`（§9） |
 
 v0.1 端点基于旧三表（`raw_archive_items` / `conversations` / `message_records`）运行，数据截至 v0.1 导入。物理移除 **blocked**：挂 v0.1 三表 backup 窗口决策（v0.2 OVERVIEW §6 open question，v0.3 OVERVIEW 起草时确认）。
 
@@ -324,3 +363,4 @@ v0.1 端点基于旧三表（`raw_archive_items` / `conversations` / `message_re
 | 版本 | 日期 | 变更摘要 |
 |---|---|---|
 | v0.2 | 2026-07-12 | 初始版本：timeline / memory search / memory item detail 三类只读 API；取代 console-api-contract.md |
+| v0.2 | 2026-07-20 | step-6：§9 Topic Views 从占位转正（`GET /memory/topics` / `GET /memory/topics/{id}/items`）；§10 替代端点指向新路径 |
