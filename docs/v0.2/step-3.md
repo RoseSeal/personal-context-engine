@@ -7,7 +7,8 @@ last_updated: 2026-07-19
 derives_from: ./OVERVIEW.md#step-3--chatgpt-与-claude-导入接入
 ---
 
-> 执行状态：Phase A–E completed（2026-07-19，全量 175 passed / 11 skipped）；Phase F（真实导出验证）待用户在 `data/imports/chatgpt/` 与 `data/imports/claude/` 放入真实导出文件后执行。
+> 执行状态：Phase A–E completed（2026-07-19，全量 175 passed / 11 skipped）。
+> Phase F 进度（2026-07-20）：**Claude 侧完成**——真实导出（`data/imports/claude/account-1-export-2026-07-20`，无 account_label 单账号）导入主库 339 conversations / 6285 `conversation_turn`，幂等重导验证通过（0 created / 339 skipped same cutoff），`pce-tag` 已覆盖（276 tagged / 63 无关键词命中）；DoD #1–4 在 Claude 侧均达成。**ChatGPT 侧待官方导出**——OpenAI 邮件告知导出文件需数日准备，文件到位后按同流程执行。
 >
 > 实现偏差记录（均在契约允许范围内）：
 > - `ChatgptParser.parse` / `ClaudeParser.parse` 增加 keyword-only `export_date_override: date | None = None`（§4.5 cli_override 需要，与 `GeminiWebParser.parse` 形态一致）。
